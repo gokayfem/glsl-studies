@@ -2,7 +2,7 @@
 
 547 procedural graphics studies for GLSL ES 3.00 and WebGL2. The project’s GLSL source, documentation, and rendered previews are available under the [MIT License](LICENSE).
 
-**[Browse locally](#offline-gallery)** · [Realism](#realism) · [Assemble a shader](#running-a-study) · [Run the checks](#validation) · [Performance measurements](tools/README.md#measurements)
+**[Browse locally](#offline-gallery)** · [Assemble a shader](#running-a-study) · [Run the checks](#validation) · [Performance measurements](tools/README.md#measurements)
 
 | Collection | Studies | Integration |
 | --- | ---: | --- |
@@ -49,23 +49,9 @@ From the repository root, run the following command with Python 3.9 or newer.
 python3 tools/studies.py gallery
 ```
 
-Open the generated `gallery.html` in a WebGL2 browser. Search by name or ID, such as `animal/04`. Choose **Render live** to explore the active controls, play an animation or save a PNG. Previews load on demand. Only the selected shader runs. Rebuild after editing GLSL. Keep the file next to the `tools`, `common` and `previews` directories. No server or package installation is required.
+Open the generated `gallery.html` in a WebGL2 browser. Search by name or ID, such as `animal/04`. Choose **Render live** to explore the active controls, play an animation or save a PNG. Previews load on demand. Only the selected shader runs. Rebuild after editing GLSL. Keep the file next to the `tools` and `previews` directories. No server or package installation is required.
 
-## Realism
-
-**Render live** opens the Realism version of any of the 547 studies. Choose **Compare** and drag the divider over the image to inspect the original and the new render. Change **Rendering** to **Original** to work with the original alone. The three studies below have dedicated shaders and new saved previews. Other cards show the original preview until you render.
-
-| Involute gears · mechanical/02 | Ginkgo · leaves/01 | Strawberry · plants/15 |
-| --- | --- | --- |
-| ![Tool marks and bevel reflections on steel and brass gears](common/realism/previews/gear.jpg) | ![Forked veins in a ginkgo blade](common/realism/previews/leaf.jpg) | ![Ripe strawberry with recessed seeds](common/realism/previews/berry.jpg) |
-
-The viewer assembles 450 standalone fragments, 48 scenes, 10 [interface cameras](interfaces/README.md) with optional projected caustics and 39 sculpt and material functions with new live hosts. For those functions, Original shows the saved illustration and offers the reusable module for download. The [rendering guide](common/realism/README.md) covers the methods, research, limitations and measured frame times.
-
-Export a complete Realism fragment with the same study ID. The command without `--realism` still exports the original shader or function module.
-
-```sh
-python3 tools/studies.py source mechanical/02 --realism > gear.frag
-```
+The gallery can draw 450 standalone fragments and 58 assembled scenes, including 10 [interface camera passes](interfaces/README.md) without the optional caustic map. The remaining 39 function modules include previews and downloadable GLSL with their dependencies.
 
 ## Running a study
 
@@ -99,8 +85,6 @@ The [curved engraving and enamel specimens](sculpt/TOOLS.md#cylinder-engraving-a
 Clay Strips exposes `ClayStripsSpec.length` by default. For glslang 16.6.0, define `CLAY_STRIPS_LENGTH_FIELD` as `stripLength` before assembling the module and use `s.stripLength` in that host.
 
 ## Validation
-
-Run `python3 tools/studies.py check --realism --render-all` for a full WebGL2 sweep of the Realism gallery. The [tool guide](tools/README.md) lists browser dependencies and shorter checks.
 
 Run `python3 tools/studies.py check` with `glslangValidator` on your path. It checks gallery links, counts, credit coverage and study IDs, then compiles the standalone shaders, assembled modules, examples and diagnostic entry points. [WebGL2 validation and measurements](tools/README.md) cover the numerical tests and the optional full-library render.
 

@@ -28,11 +28,11 @@ class StudyRenderer {
     return shader;
   }
 
-  link(vertex, source) {
+  load(source) {
     const gl = this.gl;
     const shader = this.compile(gl.FRAGMENT_SHADER, source);
     const program = gl.createProgram();
-    gl.attachShader(program, vertex);
+    gl.attachShader(program, this.vertex);
     gl.attachShader(program, shader);
     gl.linkProgram(program);
     gl.deleteShader(shader);
@@ -40,26 +40,6 @@ class StudyRenderer {
       const log = gl.getProgramInfoLog(program);
       gl.deleteProgram(program);
       throw Error(log);
-    }
-    return program;
-  }
-
-  load(source, receiver = null) {
-    const gl = this.gl;
-    const program = this.link(this.vertex, source);
-    if (this.receiver) {
-      gl.deleteTexture(this.receiver.map);
-      gl.deleteFramebuffer(this.receiver.target);
-      gl.deleteProgram(this.receiver.program);
-    }
-    this.receiver = null;
-    if (receiver && gl.getExtension("EXT_color_buffer_float")) {
-      try {
-        this.receiver = this.createReceiver(receiver);
-      } catch (error) {
-        gl.deleteProgram(program);
-        throw error;
-      }
     }
     if (this.program) gl.deleteProgram(this.program);
     gl.useProgram(program);
@@ -69,64 +49,6 @@ class StudyRenderer {
       const {name, type} = gl.getActiveUniform(program, i);
       this.uniforms.set(name, {type, location: gl.getUniformLocation(program, name)});
     }
-  }
-
-  // The interface studies project light packets onto a common 5.6-unit
-  // square. Half floats support additive blending without EXT_float_blend.
-  createReceiver({vertex, fragment}) {
-    const gl = this.gl, size = 256;
-    const vs = this.compile(gl.VERTEX_SHADER, vertex);
-    let program;
-    try { program = this.link(vs, fragment); } finally { gl.deleteShader(vs); }
-    const map = gl.createTexture(), target = gl.createFramebuffer();
-    gl.bindTexture(gl.TEXTURE_2D, map);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, size, size);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, map, 0);
-    const ready = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target || null);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    if (!ready) {
-      gl.deleteTexture(map);
-      gl.deleteFramebuffer(target);
-      gl.deleteProgram(program);
-      return null;
-    }
-    const time = gl.getUniformLocation(program, "uTime");
-    const angle = gl.getUniformLocation(program, "uLightAzimuth");
-    return {program, map, target, size, time, angle};
-  }
-
-  updateReceiver(values) {
-    const gl = this.gl, r = this.receiver, grid = 384;
-    const time = r.time ? values.uTime || 0 : 0;
-    const angle = values.uLightAzimuth || 0;
-    // The camera, sample count and output size do not affect packet paths.
-    if (r.lastTime !== time || r.lastAngle !== angle) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, r.target);
-      gl.viewport(0, 0, r.size, r.size);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.useProgram(r.program);
-      gl.uniform1i(gl.getUniformLocation(r.program, "uGrid"), grid);
-      gl.uniform1f(gl.getUniformLocation(r.program, "uMapSize"), r.size);
-      gl.uniform1f(r.time, time);
-      gl.uniform1f(r.angle, angle);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE);
-      gl.drawArrays(gl.POINTS, 0, grid * grid);
-      gl.disable(gl.BLEND);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.target || null);
-      gl.viewport(0, 0, this.width, this.height);
-      gl.useProgram(this.program);
-      r.lastTime = time;
-      r.lastAngle = angle;
-    }
-    gl.bindTexture(gl.TEXTURE_2D, r.map);
   }
 
   draw(width, height, values, read = false) {
@@ -147,10 +69,7 @@ class StudyRenderer {
       this.width = width;
       this.height = height;
     }
-    if (this.receiver) this.updateReceiver(values);
-    else if (this.uniforms.has("uReceiver")) gl.bindTexture(gl.TEXTURE_2D, null);
-    const inputs = {...values, uResolution: [width, height], uHasReceiver: Boolean(this.receiver)};
-    for (const [key, value] of Object.entries(inputs)) {
+    for (const [key, value] of Object.entries({...values, uResolution: [width, height]})) {
       if (!this.uniforms.has(key)) continue;
       const {type, location} = this.uniforms.get(key);
       if (type === gl.FLOAT_VEC2) gl.uniform2fv(location, value);

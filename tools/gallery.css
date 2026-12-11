@@ -43,29 +43,7 @@ body:has(dialog[open]) { overflow: hidden; }
 #close { font-size: 22px; line-height: 1; }
 .viewer { display: grid; grid-template-columns: 1fr 240px; gap: 22px; }
 section { display: grid; place-items: center; background: #0e0e0e; min-width: 0; }
-#frame { position: relative; width: min(100%, 93.333dvh); aspect-ratio: 4/3; }
-#compare { width: 100%; margin-bottom: 12px; }
-#compare[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
-#comparison, #reference, #wipe { position: absolute; inset: 0; }
-#comparison { --split: 50%; overflow: hidden; border-radius: 6px; }
-#reference { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
-#comparison span {
-  position: absolute; top: 10px; border-radius: 4px; padding: 5px 8px;
-  background: #0b100dbd; font-size: 12px;
-}
-#leftName { left: 10px; }
-#rightName { right: 10px; color: var(--accent); }
-#divider {
-  position: absolute; top: 0; bottom: 0; left: var(--split); border-left: 2px solid white;
-  filter: drop-shadow(0 1px 3px #0007);
-}
-#divider::after {
-  content: "↔"; position: absolute; top: 50%; transform: translate(-52%,-50%);
-  width: 36px; line-height: 36px; text-align: center; border-radius: 50%;
-  background: white; color: #131414; font-size: 20px;
-}
-#wipe { opacity: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: ew-resize; touch-action: pan-y; }
-#comparison:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+section > * { max-height: 70dvh; }
 aside, .links, #parameters { display: flex; flex-direction: column; gap: 14px; }
 .links { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); }
 #status { font-size: 14px; color: var(--muted); margin: 0; overflow-wrap: anywhere; }
