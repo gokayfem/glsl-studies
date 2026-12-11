@@ -23,7 +23,7 @@
       <input id="query" type="search" placeholder="Search studies or IDs…" aria-label="Search studies">
       <select id="collection" aria-label="Collection"><option value="">All collections</option></select>
       <select id="kind" aria-label="Type">
-        <option value="">All types</option><option value="live">Live shaders</option>
+        <option value="">All types</option><option value="live">Original scenes</option>
         <option value="module">Function modules</option>
       </select>
       <span id="count" role="status"></span>
@@ -43,6 +43,12 @@
       </section>
       <aside>
         <p id="status" role="status"></p>
+        <label>Rendering
+          <select id="version">
+            <option value="realism">Realism</option>
+            <option value="source">Original</option>
+          </select>
+        </label>
         <button id="run">Render live</button>
         <div id="controls" hidden>
           <label>Resolution

@@ -555,11 +555,16 @@ void main() {
     FurSpec s = furSpecDefault();
     vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / max(uResolution.y, 1.0);
 
-    vec3 ro = uCamPos;
-    vec3 fwd = normalize(uCamTarget - ro);
-    vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+    // A zero camera vector is the host's unset value. Keep the original
+    // projection convention for callers that supply a custom lens.
+    bool custom = length(uCamPos - uCamTarget) > 1e-4;
+    vec3 ro = custom ? uCamPos : vec3(.50, .24, 2.07);
+    vec3 target = custom ? uCamTarget : vec3(0., .035, 0.);
+    vec3 fwd = normalize(target - ro);
+    vec3 axis = abs(fwd.y) > .999 ? vec3(0., 0., 1.) : vec3(0., 1., 0.);
+    vec3 right = normalize(cross(fwd, axis));
     vec3 up = cross(right, fwd);
-    float f = 1.0 / tan(radians(clamp(uCamFov, 15.0, 75.0)) * 0.5);
+    float f = 1.0 / tan(radians(clamp(custom ? uCamFov : 61., 15.0, 75.0)) * 0.5);
     vec3 rd = normalize(fwd * f + right * uv.x + up * uv.y);
 
     vec3 col = furRender(ro, rd, s);

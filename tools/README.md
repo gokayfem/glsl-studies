@@ -10,12 +10,20 @@ Use Python 3.9+ from the checkout. The offline viewer and source assembly need o
 | `python3 tools/studies.py check` | Check the index and compile all studies, examples and diagnostic stages with `glslangValidator`. |
 | `python3 tools/studies.py check --webgl` | Also run the numerical fixtures and check the ten studies below under multiple lighting, time and camera settings. |
 | `python3 tools/studies.py check --render-all` | Extend the WebGL2 check to one 128 × 96 frame of every other runnable study. |
+| `python3 tools/studies.py source sculpt/13 --realism > clay.frag` | Include a complete live host for a function module. |
+| `python3 tools/studies.py check --realism` | Assemble and compile all 547 Realism fragments. |
+| `python3 tools/studies.py check --realism --webgl` | Add geometry, volume and interface diagnostics and 35 multi-mode studies including all ten caustic receivers. |
+| `python3 tools/studies.py check --realism --render-all` | Run multi-mode WebGL2 checks on all 547 Realism fragments. |
 
 ## Viewer
 
-Search for a title, folder, filename or ID. The saved image remains available even on a device without WebGL2. **Render live** compiles only the selected study. At the default width of 640 pixels, a 4:3 frame uses about 28% of the pixels of a 1200 × 900 frame. Use 320 for expensive terrain or 1200 for export. Playback pauses when the tab is hidden, and a sync fence limits outstanding animation draws. Some older shaders have continuous motion and may jump at the end of the viewer's three-second interval.
+Search for a title, folder, filename or ID. The saved image remains available even on a device without WebGL2. **Render live** compiles only the selected study. At the default width of 640 pixels, a 4:3 frame uses about 28% of the pixels of a 1200 × 900 frame. Use 320 for expensive terrain or 1200 for export. Playback pauses when the tab is hidden, and a sync fence limits outstanding animation draws. The ginkgo plays its five-second wind loop. Play starts a gentle breeze if the wind is zero. Other studies use a three-second interval. Older continuous animations can jump at the boundary.
 
-**Download assembled GLSL** includes the relevant host code, where available. The [interface camera](../interfaces/README.md#camera-pass) runs without the receiver pass. Follow the guide there to add table caustics. The [fibre guide](../fibres/README.md#using-the-shaders) supplies the first ten fibre camera presets. The [license](../LICENSE) and [third-party notices](../THIRD_PARTY_NOTICES.md) apply to exported code.
+**Rendering** starts in [Realism](../common/realism/README.md). Switch to **Original** to rerender with the same controls where supported. Original function modules have a saved illustration and a download. The gear, ginkgo and strawberry have separate Realism previews. Other thumbnails show the original image.
+
+**Samples** controls how many times the fragment evaluates the scene per pixel. Auto uses two for relief sheets, fibres, VFX and volume experiments 21–40, and one for other studies. Auto drops to one during playback. Choose 1, 2 or 4 to lock the count. This is in addition to the original shader's internal sampling. For slow scenes, reduce resolution first. **Macro** uses the native camera when available and otherwise crops the center at 2.5×. The viewer offers grazing and backlight where the lighting rig supports them. **Neutral** outputs exact grayscale in the beauty view.
+
+The GLSL download follows **Rendering**. For interface studies the download contains the camera fragment. The gallery also builds a receiver map in Realism when a half-float render target is available. The status line indicates whether caustics are active. Follow the [interface guide](../interfaces/README.md#camera-pass) to reproduce that second pass in another renderer. The [fibre guide](../fibres/README.md#using-the-shaders) supplies the first ten fibre camera presets, also built into Realism exports as fallbacks. The [license](../LICENSE) and [third-party notices](../THIRD_PARTY_NOTICES.md) apply to exported code.
 
 ## What the checks cover
 
@@ -24,6 +32,8 @@ Install `glslang` on macOS or `glslang-tools` on Ubuntu. For browser checks, ins
 The static check compares numbered files with the README titles, preview destinations, collection totals and credits. It assembles modules with their dependencies and appends a minimal entry point only for compilation. This tests syntax and type compatibility. A host still needs to call the module.
 
 The browser reads every channel of the [geometry](../common/checks/README.md), [volume](../volumes/README.md#numerical-checks) and [interface](../interfaces/README.md) fixtures. White RGBA means success. For scene checks it uses an RGBA32F framebuffer with `EXT_color_buffer_float` so non-finite values remain detectable before display conversion. A full sweep tests finite output, compilation and linking. The ten studies below also require exact grayscale, fewer than 2% of pixels below 4/255 luminance and fewer than 1% with any channel at or above 0.999. Animated cases compare the start, midpoint and loop endpoint. These small renders complement [full-resolution visual review](../AGENTS.md).
+
+In Realism every tested study also needs a non-uniform default frame, active sample and camera controls, finite color, exact neutral gray and the same dark and clipped pixel limits. The checks exercise alternate views, light modes, times and the open state where available. They compare unconfigured fibre cameras with the published presets, bound the two ice profiles against direct quadrature to 1/255 per channel and read back receiver flux. A valid numerical result alone cannot establish visual quality.
 
 ## Measurements
 

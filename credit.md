@@ -6,6 +6,19 @@ The [MIT License](LICENSE) covers the project’s shader source, documentation, 
 
 [Sculpt](#sculpt-studies) · [Materials](#material-studies) · [Fur](#fur-studies) · [Fibres](#fibre-studies) · [Leaves](#leaf-studies) · [Terrain](#terrain-studies) · [Volumes](#volume-studies) · [Interfaces](#interface-studies) · [Mechanical parts](#mechanical-parts) · [Construction](#construction-joinery-and-masonry) · [Textiles](#textiles) · [Wear](#wear-deposits-and-ageing) · [Liquids](#liquid-behavior-and-water-surfaces) · [Snow and ice](#snow-and-ice-formations) · [Plants](#plant-structures) · [Animal surfaces](#animal-surface-structures) · [Minerals and crystals](#minerals-and-crystals) · [Paper, pigment, and print](#paper-pigment-and-print) · [Optical components](#optical-components) · [Local deformation](#local-deformation) · [Skin](#biological-skin-and-soft-tissue) · [Ceramics](#fired-ceramics-glazes-and-glass) · [Food](#food-and-culinary-microstructures) · [Granular](#granular-media-powders-and-soils) · [Thermal](#combustion-plasma-and-thermal-phenomena) · [Metals](#metallurgy-and-industrial-finishes) · [Foams](#foams-emulsions-and-porous-solids) · [Electronics](#electronics-microfabrication-and-displays) · [Fungi and marine](#fungi-mosses-marine-life-and-biofilms) · [Urban](#urban-paving-and-architectural-finishes) · [Consistent-palette VFX](#consistent-palette-game-vfx) · [Stylized VFX](#stylized-multi-color-game-vfx) · [Realistic VFX](#realistic-physically-based-vfx) · [Animated VFX](#choreographed-animated-game-vfx) · [Supporting GLSL files](#supporting-glsl-files)
 
+## Realism rendering
+
+The [rendering guide](common/realism/README.md) lists references for the new lighting, integration and material work. The three variants derive from the original studies and inherit their individual credits. The other hosts call the credited project functions. All new preview images were rendered from procedural GLSL.
+
+| File under `common/realism/` | Provenance |
+| --- | --- |
+| [variants/gear.glsl](common/realism/variants/gear.glsl) | [Involute gear pair](mechanical/lib/02_involute_gear_pair.glsl). David Hoskins's hash structure, Krzysztof Narkowicz's filmic curve and Inigo Quilez's box and extrusion distance formulas. |
+| [variants/leaf.glsl](common/realism/variants/leaf.glsl) | [Ginkgo](leaves/lib/01_ginkgo.glsl). Hoskins hashes, Narkowicz filmic curve, project wind model and procedural blade. |
+| [variants/berry.glsl](common/realism/variants/berry.glsl) | [Strawberry](plants/lib/15_strawberry.glsl). Hoskins hash, project receptacle and achene layout. |
+| [surface.glsl](common/realism/surface.glsl) | `rlHash` adapts the fractional scramble in Hoskins's Hash without Sine. The interpolation and its analytic derivatives drive pigment and normal variation. |
+| [forms.glsl](common/realism/forms.glsl) and [solid.glsl](common/realism/solid.glsl) | Quilez's [distance formulas](https://iquilezles.org/articles/distfunctions/) for primitives and [quadratic smooth minimum](https://iquilezles.org/articles/smin/). The material and sculpt modules retain the dependencies credited below. |
+
+
 ## Code adapted from published snippets
 
 | Function | File | Source |
