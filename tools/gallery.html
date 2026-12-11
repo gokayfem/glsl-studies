@@ -23,7 +23,7 @@
       <input id="query" type="search" placeholder="Search studies or IDs…" aria-label="Search studies">
       <select id="collection" aria-label="Collection"><option value="">All collections</option></select>
       <select id="kind" aria-label="Type">
-        <option value="">All types</option><option value="live">Live shaders</option>
+        <option value="">All types</option><option value="live">Original scenes</option>
         <option value="module">Function modules</option>
       </select>
       <span id="count" role="status"></span>
@@ -38,15 +38,30 @@
     </div>
     <div class="viewer">
       <section>
-        <img id="still" alt="">
-        <canvas hidden></canvas>
+        <div id="frame">
+          <img id="still" alt="">
+          <canvas hidden></canvas>
+          <div id="comparison" hidden>
+            <div id="reference"></div>
+            <span id="leftName"></span><span id="rightName">Realism</span>
+            <div id="divider" aria-hidden="true"></div>
+            <input id="wipe" type="range" min="0" max="100" value="50" aria-label="Original image percentage">
+          </div>
+        </div>
       </section>
       <aside>
         <p id="status" role="status"></p>
+        <label>Rendering
+          <select id="version">
+            <option value="realism">Realism</option>
+            <option value="source">Original</option>
+          </select>
+        </label>
         <button id="run">Render live</button>
         <div id="controls" hidden>
+          <button id="compare" aria-pressed="false">Compare</button>
           <label>Resolution
-            <select id="width"><option>320</option><option selected>640</option><option>1200</option></select>
+            <select id="width"><option>320</option><option selected>640</option><option>1200</option><option>1600</option></select>
           </label>
           <div id="parameters"></div>
           <button id="play">Play</button>

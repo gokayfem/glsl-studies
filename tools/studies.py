@@ -115,6 +115,14 @@ def assemble(studies, key):
     return common + join(path), "Module"
 
 
+def receiver(studies, key):
+    """Packet tracing and deposition stages for an interface camera."""
+    return dict(vertex=HEADER + join("interfaces/lib/00_common.glsl", studies[key]["path"],
+                                     "interfaces/examples/transport.glsl",
+                                     "interfaces/examples/receiver.vert.glsl"),
+                fragment=HEADER + read("interfaces/examples/receiver.frag.glsl"))
+
+
 def checks(studies):
     """The checked-in diagnostic entry points all encode success as white RGBA."""
     yield "geometry", HEADER + join(
@@ -145,9 +153,7 @@ def compile_all(studies, bundles):
         for key, (source, kind) in bundles.items():
             add(key, source + STUB if kind == "Module" else source)
             if kind == "Camera":
-                add(key, HEADER + join("interfaces/lib/00_common.glsl", studies[key]["path"],
-                                       "interfaces/examples/transport.glsl",
-                                       "interfaces/examples/receiver.vert.glsl"), "vert")
+                add(key, receiver(studies, key)["vertex"], "vert")
         add("receiver", HEADER + read("interfaces/examples/receiver.frag.glsl"))
         add("cable", HEADER + join("common/wind.glsl", "common/examples/wind_cable.glsl"))
         add("coating", HEADER + join(studies["sculpt/23"]["path"],
@@ -171,16 +177,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["check", "gallery", "source"])
     parser.add_argument("key", nargs="?", help="study ID, e.g. volumes/23")
+    parser.add_argument("--realism", action="store_true",
+                        help="export or check the realism path (the gallery always includes both)")
     parser.add_argument("--webgl", action="store_true", help="also run numerical WebGL2 checks")
     parser.add_argument("--render-all", action="store_true", help="also draw every runnable study")
     args = parser.parse_args()
+    import realism
+
     studies = catalog()
     if args.command == "source" and (args.webgl or args.render_all):
         parser.error("WebGL options are only available with check")
     if args.command == "source":
         if args.key not in studies:
             parser.error("Choose a valid ID, e.g. volumes/23")
-        print(assemble(studies, args.key)[0], end="")
+        source, kind = assemble(studies, args.key)
+        if args.realism:
+            source, kind = realism.render(args.key, source, kind, defaults(args.key))
+        print(source, end="")
         return
     if args.key or (args.command != "check" and (args.webgl or args.render_all)):
         parser.error("Use 'source collection/NN', 'gallery' or 'check [--webgl | --render-all]'")
@@ -188,16 +201,30 @@ def main():
     print(f"{len(studies)} studies:", dict(Counter(kind for _, kind in bundles.values())))
     if args.command == "gallery":
         for key, (source, kind) in bundles.items():
-            studies[key].update(source=source, kind=kind, defaults=defaults(key))
+            detailed, _ = realism.render(key, source, kind, defaults(key))
+            studies[key].update(source=source, kind=kind, defaults=defaults(key), realism=detailed,
+                                nativeLight=kind == "Module" or bool(re.search(
+                                    r"uniform\s+int\s+[^;]*\buLightMode\b", source)))
+            if kind == "Camera":
+                studies[key]["receiver"] = receiver(studies, key)
+            if key in realism.VARIANTS:
+                preview = f"common/realism/previews/{realism.VARIANTS[key]}.jpg"
+                if not (ROOT / preview).is_file():
+                    raise SystemExit(f"Missing realism preview for {key}")
+                studies[key]["hero"] = preview
         data = json.dumps(studies, ensure_ascii=False).replace("<", "\\u003c")
         output = ROOT / "gallery.html"
         output.write_text(read("tools/gallery.html").replace("<!-- catalog -->", data), encoding="utf-8")
         print(output.as_uri())
     else:
+        if args.realism:
+            bundles = {key: realism.render(key, *bundle, defaults(key)) for key, bundle in bundles.items()}
         compile_all(studies, bundles)
         if args.webgl or args.render_all:
             from webgl import validate
-            validate(checks(studies), bundles, defaults, args.render_all)
+            receivers = {k: receiver(studies, k) for k, (_, kind) in bundles.items()
+                         if args.realism and kind == "Camera"}
+            validate(checks(studies), bundles, defaults, args.render_all, args.realism, receivers)
 
 
 if __name__ == "__main__":
