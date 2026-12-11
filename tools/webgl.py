@@ -93,9 +93,9 @@ def validate(checks, bundles, defaults, render_all, realism=False, receivers=Non
                     if (realism && (key === "volumes/29" || key === "volumes/30")) {
                         const table = scene.draw(192, 144, {...defaults, uReference:0}, true);
                         const direct = scene.draw(192, 144, {...defaults, uReference:1}, true);
-                        if (table.some((v,i) => !Number.isFinite(v+direct[i]) ||
-                                                Math.abs(v-direct[i]) > 1/255))
-                            throw Error("Ice profile exceeds the reference tolerance");
+                        const error = table.reduce((max,v,i) => Math.max(max,Math.abs(v-direct[i])), 0);
+                        if (!Number.isFinite(error) || error > 1/255)
+                            throw Error("Ice profile reference error (in 8-bit levels): " + 255*error);
                     }
                     if (receiver) {
                         const gl = scene.gl, r = scene.receiver;

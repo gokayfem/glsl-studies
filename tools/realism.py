@@ -271,6 +271,25 @@ def experiment(number, source):
             source = change(source, "L += plume *", "L += (96./144.) * plume *")
     if number in (29, 30):
         blur = .012 if number == 29 else .008
+        # Some GLSL backends approximate asin too coarsely near the critical
+        # angle. Evaluate the same Snell paths directly from their direction
+        # cosines so the reference stays comparable across drivers.
+        i = source.index("        float incidence = asin(")
+        j = source.index("        sum += weight * transmission", i)
+        source = source[:i] + """        float s = (float(j) + .5) / 256.;
+        float c = sqrt(1. - s*s);
+        vec3 entrySin = s / index;
+        vec3 entryCos = sqrt(1. - entrySin*entrySin);
+        const float sin60 = .8660254037844386;
+        vec3 exitSine = index * (sin60 * entryCos - .5 * entrySin);
+        vec3 exitCos = .5 * entryCos + sin60 * entrySin;
+        vec3 cosOut = sqrt(max(vec3(0.), 1. - exitSine * exitSine));
+        vec3 deviation = atan(s,c) + atan(exitSine, max(cosOut,vec3(1.e-8))) - pi / 3.;
+        vec3 z = (angle - deviation) / blur;
+        vec3 weight = exp(-z*z);
+        vec3 transmission = interfaceTransmission(vec3(c), entryCos, index) *
+                            interfaceTransmission(exitCos, cosOut, 1. / index);
+""" + source[j:]
         source = change(source, " * iceRefraction(", " * rlPrism(")
         source = change(source, "vec3 experiment(", prism_profile(blur) + "vec3 experiment(")
         source = change(source, "(.82 + .32 * mist)",
