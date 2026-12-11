@@ -6,8 +6,21 @@ precision highp int;
 uniform vec2 uResolution;
 uniform float uOpen;
 uniform float uTime;
+uniform int uLightMode; // 0 studio, 1 neutral, 2 grazing, 3 backlit
+uniform int uCamMode;   // 1 macro
 out vec4 fragColor;
 const float PI=3.14159265359, TAU=6.28318530718;
+// Round the two reversals of the three-second cycle. Keep the
+// original camera and material phase at both 0 and 1.2 seconds.
+float studyTime;
+float loopTime(){
+    float t=1.5-abs(3.*fract(uTime/3.)-1.5);
+    float d=min(t,1.5-t);
+    if(d>=.30)return t;
+    float u=d/.30;
+    float eased=.30*u*u*(2.-u);
+    return t<.75?eased:1.5-eased;
+}
 float sat(float x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
 mat2 spin(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
@@ -33,17 +46,16 @@ vec3 softLight(vec3 paint,vec3 n,vec3 view,vec3 key,float spec,float polish,floa
 }
 
 const vec3 KEY=vec3(-.67,-.36,.81);
-float gape(){return clamp(.50+.50*uOpen+.19*sin(uTime),0.,1.);}
+float gape(){return clamp(.50+.50*uOpen+.19*sin(studyTime),0.,1.);}
 vec3 valveFrame(vec3 p,int id){
     p.xy=spin(-.22)*p.xy;
     float a=id==1?-2.80:mix(.39,3.41,sq(1.-gape()));
     p.yz=spin(-a)*p.yz;
     return p;
 }
-vec4 valve(vec3 p,int id){
-    vec3 q=valveFrame(p,id);
+vec4 valveLocal(vec3 q,int id){
     float a=atan(q.x,q.y+.075);
-    float ribs=pow(.5+.5*cos(20.*a+.38*sin(4.*a+3.*q.y)),1.35);
+    float ribs=pow(sat(.5+.5*cos(20.*a+.38*sin(4.*a+3.*q.y))),1.35);
     vec2 outline=(q.xy-vec2(.034*q.y,.515))/vec2(.64+.115*clamp(q.y,0.,1.),.535);
     float radius=length(outline);
     float d=(radius-1.)*.52-.025*ribs*smoothstep(.12,.50,q.y);
@@ -58,12 +70,29 @@ vec4 valve(vec3 p,int id){
     float vertical=abs(q.z-height)-thick;
     return vec4(max(d,vertical)*.50,t,a,q.z-height);
 }
+vec4 valve(vec3 p,int id){return valveLocal(valveFrame(p,id),id);}
+float valveBound(vec3 q){
+    // Include thickness, growth rings, hinge ears and full rib relief.
+    float vertical=max(q.z-.033,-q.z-.286);
+    float rim=(length((q.xy-vec2(.034*q.y,.515))/vec2(.755,.535))-1.)*.52-.026;
+    float ear=max(abs(q.x)-.256,abs(q.y-.06)-.081);
+    return .50*max(vertical,min(rim,ear));
+}
 vec2 field(vec3 p){
-    vec4 front=valve(p,1),rear=valve(p,2);
-    float floorD=p.z+.39;vec2 hit=front.x<rear.x?vec2(front.x,1.):vec2(rear.x,2.);
+    float floorD=p.z+.39;
     float hinge=oval(p-vec3(0,0,-.014),vec3(.208,.064,.066));
-    if(hinge<hit.x)hit=vec2(hinge,3.);
-    return hit.x<floorD?hit:vec2(floorD,0.);
+    vec2 hit=hinge<floorD?vec2(hinge,3.):vec2(floorD,0.);
+    vec3 front=valveFrame(p,1);
+    if(valveBound(front)<=hit.x){
+        float d=valveLocal(front,1).x;
+        if(d<hit.x||(d==hit.x&&hit.y==3.))hit=vec2(d,1.);
+    }
+    vec3 rear=valveFrame(p,2);
+    if(valveBound(rear)<=hit.x){
+        float d=valveLocal(rear,2).x;
+        if(d<hit.x||(d==hit.x&&hit.y!=0.))hit=vec2(d,2.);
+    }
+    return hit;
 }
 vec3 backdrop(vec2 uv){return vec3(.3);}
 vec3 colorHit(vec3 p,vec3 n,vec3 v,vec3 l,float sh,float id){
@@ -76,6 +105,10 @@ vec3 colorHit(vec3 p,vec3 n,vec3 v,vec3 l,float sh,float id){
     outer=mix(outer,vec3(.88,.83,.71),.55*smoothstep(.65,.86,grain(q.xy*7.)+.16*cos(a*6.)));
     vec3 inner=mix(vec3(.77,.665,.59),vec3(.94,.89,.79),.30+.42*t);
     inner+=vec3(-.05,.016,.061)*sin(5.*a+8.*t);
+    // Narrow growth lines are strongest at the advancing margin.
+    float growth=sin(193.*t+3.*layers+1.4*sin(9.*a));
+    outer*=1.+.064*growth*smoothstep(.18,.92,t);
+    inner+=.032*cos(vec3(.0,2.1,4.2)+10.*dot(n,v)+6.*t+layers);
     vec2 scar=(q.xy-vec2(.09,.55))/vec2(.157,.095);
     inner*=1.-.10*exp(-abs(dot(scar,scar)-1.)*4.);
     inner=mix(inner,outer,.60*smoothstep(.88,1.,t));
@@ -113,16 +146,25 @@ vec3 traceScene(vec2 uv,vec3 eye,vec3 target,float zoom){
     vec3 p=origin-view*travel;
     if(travel>13.)return backdrop(uv);
     vec3 normal=surfaceNormal(p,.0018);
-    vec3 key=normalize(KEY);
+    vec3 key=normalize(uLightMode==2?vec3(-.94,-.25,.16):
+                       uLightMode==3?vec3(.32,.87,.36):KEY);
     float shadow=visibility(p+normal*.004,key,.013);
     return colorHit(p,normal,view,key,shadow,hit.y);
 }
 
-vec3 sampleFrame(vec2 uvScreen){return traceScene(spin(-.19)*uvScreen,vec3(.55,-2.35,1.96),vec3(.0,-.11,.20),1.06);}
+vec3 sampleFrame(vec2 uvScreen){return traceScene(spin(-.19)*uvScreen,vec3(.55,-2.35,1.96),vec3(.0,-.11,.20),1.15);}
 void main(){
+    studyTime=loopTime();
     vec2 uv=screen();
+    if(uCamMode==1)uv=uv*.40+vec2(.0,-.38);
     const vec2 taps[4]=vec2[4](vec2(-.36,-.13),vec2(.13,-.36),vec2(.36,.13),vec2(-.13,.36));
     vec3 sum=vec3(0.);
-    for(int i=0;i<4;i++)sum+=sampleFrame(uv+pixel()*taps[i]);
-    fragColor=vec4(.25*sum,1.);
+    for(int i=0;i<4;i++)sum+=sampleFrame(uv+(uCamMode==1?.4:1.)*pixel()*taps[i]);
+    // Roll off highlights after resolving all four taps. Leave
+    // midtones and shadows untouched and keep neutral output exact.
+    vec3 rgb=max(.25*sum,vec3(0.));
+    vec3 high=max(rgb-.72,vec3(0.));
+    rgb=min(rgb,vec3(.72))+.27*(1.-exp(-high/.27));
+    if(uLightMode==1)rgb=vec3(dot(rgb,vec3(.2126,.7152,.0722)));
+    fragColor=vec4(rgb,1.);
 }

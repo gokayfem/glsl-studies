@@ -1,6 +1,6 @@
 # AGENTS.md — Repository Guide for AI Agents
 
-This repository (`glsl-studies`) contains **454+ standalone and modular procedural graphics studies** in **GLSL ES 3.00 / WebGL2**, each paired with a rendered preview image and documented attributions. Follow these rules whenever authoring, optimizing, auditing, or documenting shaders in this repo.
+This repository (`glsl-studies`) contains **standalone and modular procedural graphics studies** in **GLSL ES 3.00 / WebGL2**, each paired with a rendered preview image and documented attributions. Follow these rules whenever authoring, optimizing, auditing, or documenting shaders in this repo.
 
 ---
 
@@ -48,6 +48,8 @@ Every new standalone fragment shader MUST adhere to:
 ## 3. Mandatory Validation & QA Workflow
 
 Never consider a shader finished until it passes all three gates:
+
+For automated coverage, see [the repository checker](tools/README.md). Use the full-resolution review below for changed studies.
 
 1. **Static Compilation**:
    - `glslangValidator -S frag <path/to/shader.glsl>` must exit `0` with zero errors.

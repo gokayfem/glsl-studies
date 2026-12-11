@@ -1,12 +1,12 @@
 # Fibre Rendering & Relighting Studies
 
-Ten standalone GLSL ES 3.00 fragment shaders. Each one models a different fibre architecture and responds clearly when you relight it. Everything is procedural: no textures, baked atlases, external geometry or trained weights.
+Eleven standalone GLSL ES 3.00 fragment shaders. Each one models a different fibre architecture and responds clearly when you relight it. Everything is procedural: no textures, baked atlases, external geometry or trained weights.
 
 Ambition reference: Yuri Artiukh, [Cocoon](https://akella.github.io/codevember-2026/20/) ([notes](https://akella.github.io/codevember-2026/20/notes.html)). Cocoon's silk is convincing for three reasons. First, individual fibres of several kinds lie over a supporting shell. Second, every fibre is drawn at least one pixel wide, and a thinner one fades in proportion instead of vanishing. Third, light from outside and light from inside are kept separate until the final mix. Cocoon learns its transport with neural PRT. These studies keep the same structural ideas but replace the learned transport with analytic fibre lobes, Beer–Lambert transmission and SDF shadows.
 
 ## Using the shaders
 
-The repository contains only the GLSL. Each file is a complete `#version 300 es` fragment shader with its own `main()`. To run one, draw a full-screen triangle in any WebGL2 or OpenGL ES 3.0 host and set the uniforms below. Set `uLightMask = 7`, because a mask of 0 switches every light off. Unset `uLightPreset`, `uExposure` and `uCamFov` fall back to the hero preset, exposure 1 and the study's default FOV.
+The [offline gallery](../README.md#offline-gallery) sets up the reference cameras automatically for studies 01–10. Each file is a complete `#version 300 es` fragment shader with its own `main()`. To run one, draw a full-screen triangle in any WebGL2 or OpenGL ES 3.0 host and set the uniforms below. For 01–10 set `uLightMask = 7`, because a mask of 0 switches every light off. Unset `uLightPreset`, `uExposure` and `uCamFov` fall back to the hero preset, exposure 1 and the study's default FOV.
 
 Reference cameras used for `previews/fibres/*.jpg` and the review sheets (4:3 aspect):
 
@@ -25,7 +25,11 @@ Reference cameras used for `previews/fibres/*.jpg` and the review sheets (4:3 as
 
 The Front/Key and Grazing comparison panels use `uInternalLight = 0`, so they show external light only.
 
-## Shared shader contract
+### Dandelion seed dispersal (11)
+
+[Study 11](lib/11_dandelion_seed_dispersal.glsl) supplies its own camera and lights. Set `uTime = 1.2` for the preview or play the three-second loop. Increase `uOpen` from 0 to 1 to spread the seeds in a gust. Use `uCamMode = 1` for a close-up and `uLightMode = 0…3` for studio, neutral grayscale, grazing or backlit views. Compare exact strands (0), Gaussian footprints (1), integrated opacity (2) and ellipse diagnostics (3) with `uRenderMode`. Set `uSupersample = 1` for four rotated samples.
+
+## Shared shader contract for 01–10
 
 Every study declares the same uniforms, so one host can drive any file:
 
@@ -50,7 +54,7 @@ Rules shared by all studies:
 
 Each file documents its public entry points in its header.
 
-## Studies
+## Studies 01–10
 
 | # | File | Representation | Relighting response | Approximations (stated in each header) | Key references |
 |---|---|---|---|---|---|
@@ -65,7 +69,7 @@ Each file documents its public entry points in its header.
 | 09 | `09_hemp_rope_end.glsl` | 3-level hierarchy: 3 Z-laid strands, 3 S-laid yarns each, 48 loose bast whiskers. Twist unlays with a C2 rate integral | The rope's dense core goes to silhouette under backlight while the whisker halo glows | Twist relief is an SDF ridge, not resolved bast cells | Costello 1997; Hearle et al. 1969; Sadeghi 2013 |
 | 10 | `10_hyphal_mat.glsl` | 3 strata of smin-joined curved capsules with anastomoses, tips and vertical bridges. The boundary comes from node pruning, not clipping | Raking epi-light shows top topography only. Brightfield transmission shows deep strata, absorbing septa and dark refractive rims | 4-tap optical-thickness probe with Beer–Lambert. The aperture loss at rims is analytic | Fricker 2017; Bartnicki-Garcia 2002 |
 
-## QA record (against `GLSL_RENDER_QA.md`)
+## QA record for 01–10
 
 For every study, `review/<id>/qa_sheet.png` shows eight panels:
 

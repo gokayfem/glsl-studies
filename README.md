@@ -2,6 +2,8 @@
 
 547 procedural graphics studies for GLSL ES 3.00 and WebGL2. The project’s GLSL source, documentation, and rendered previews are available under the [MIT License](LICENSE).
 
+**[Browse locally](#offline-gallery)** · [Assemble a shader](#running-a-study) · [Run the checks](#validation) · [Performance measurements](tools/README.md#measurements)
+
 | Collection | Studies | Integration |
 | --- | ---: | --- |
 | [Sculpt](#sculpt-studies) | 28 | Function modules |
@@ -39,9 +41,29 @@
 | [Realistic physically-based VFX](#realistic-physically-based-vfx) | 11 | Standalone fragment shaders |
 | [Choreographed animated game VFX](#choreographed-animated-game-vfx) | 10 | Standalone fragment shaders |
 
+## Offline gallery
+
+From the repository root, run the following command with Python 3.9 or newer.
+
+```sh
+python3 tools/studies.py gallery
+```
+
+Open the generated `gallery.html` in a WebGL2 browser. Search by name or ID, such as `animal/04`. Choose **Render live** to explore the active controls, play an animation or save a PNG. Previews load on demand. Only the selected shader runs. Rebuild after editing GLSL. Keep the file next to the `tools` and `previews` directories. No server or package installation is required.
+
+The gallery can draw 450 standalone fragments and 58 assembled scenes, including 10 [interface camera passes](interfaces/README.md) without the optional caustic map. The remaining 39 function modules include previews and downloadable GLSL with their dependencies.
+
 ## Running a study
 
-**Standalone shaders.** Draw a full-screen triangle with a WebGL2 vertex shader and use the selected file as the fragment shader. Set `uResolution` to the drawing buffer width and height in pixels. The mechanical, construction, textile, wear, liquid, ice, plant, animal, mineral, print, optics, deformation, skin, ceramics, food, granular, thermal, metals, foams, electronics, fungi_marine, urban, vfx_palette, vfx_stylized, vfx_realistic and vfx_animated collections render a complete frame with this uniform alone. For studies with an optional `uTime`, supply elapsed seconds to animate the scene. In the new studies that declare `uOpen`, compare 0 and 1 to see the alternate state or view. See the shader header for study-specific controls. For a first render, choose a leaf or terrain with its default camera. Fibres need `uLightMask = 7` for all lights. Use the [fibre camera table](fibres/README.md#using-the-shaders), [fur controls](fur/FUR_REPORT.md), or [terrain guide](terrain/README.md) for collection-specific setup.
+To export one assembled fragment, use its folder and two-digit study number.
+
+```sh
+python3 tools/studies.py source volumes/23 > fog.frag
+```
+
+For a function module, the command emits the header, dependencies and module body. Add an entry point as shown below.
+
+**Standalone shaders.** Draw a full-screen triangle with a WebGL2 vertex shader and use the selected file as the fragment shader. Set `uResolution` to the drawing buffer width and height in pixels. The mechanical, construction, textile, wear, liquid, ice, plant, animal, mineral, print, optics, deformation, skin, ceramics, food, granular, thermal, metals, foams, electronics, fungi_marine, urban, vfx_palette, vfx_stylized, vfx_realistic and vfx_animated collections render a complete frame with this uniform alone. For studies with an optional `uTime`, supply elapsed seconds to animate the scene. In the new studies that declare `uOpen`, compare 0 and 1 to see the alternate state or view. See the shader header for study-specific controls. For a first render, choose a leaf or terrain with its default camera. Fibres 01–10 need `uLightMask = 7` for all lights. Fibre 11 uses `uLightMode` instead. Use the [fibre camera table](fibres/README.md#using-the-shaders), [fur controls](fur/FUR_REPORT.md), or [terrain guide](terrain/README.md) for collection-specific setup.
 
 **Function modules.** Start with `#version 300 es` and high-precision float and int declarations. Append the collection’s `00_common.glsl`, then `00_fibre.glsl` for strand functions, then the numbered module. For sculpt 13 and 18, insert `12_facetnoise.glsl` before the selected module. Supply the fragment output and `main()`. For example, after appending sculpt’s common layer and `01_terrace.glsl`, this fragment entry point displays the terrace height field.
 
@@ -61,6 +83,10 @@ The [curved engraving and enamel specimens](sculpt/TOOLS.md#cylinder-engraving-a
 ## Compiler compatibility
 
 Clay Strips exposes `ClayStripsSpec.length` by default. For glslang 16.6.0, define `CLAY_STRIPS_LENGTH_FIELD` as `stripLength` before assembling the module and use `s.stripLength` in that host.
+
+## Validation
+
+Run `python3 tools/studies.py check` with `glslangValidator` on your path. It checks gallery links, counts, credit coverage and study IDs, then compiles the standalone shaders, assembled modules, examples and diagnostic entry points. [WebGL2 validation and measurements](tools/README.md) cover the numerical tests and the optional full-library render.
 
 ## Adding a study
 
@@ -407,6 +433,8 @@ Use the [terrain guide](terrain/README.md#studies-3867) to compare instance plac
 
 ## Liquid behavior and water surfaces
 
+Deep-water swell (12) and river riffle (15) support continuous time by default. Set `uLoop = 1` for a three-second capture. The swell retraces its motion and the riffle uses travelling waves that repeat downstream. Both offer macro and alternate lighting modes.
+
 Set `uTime` to elapsed seconds to see the splash crown develop, the Kelvin wake travel and the shoreline advance and retreat. At zero, each shader shows a representative phase of the motion.
 
 | [Impact splash crown](liquids/lib/01_impact_splash_crown.glsl) | [Expanding capillary-wave packet](liquids/lib/02_expanding_capillary_wave_packet.glsl) | [Coalescing droplet neck](liquids/lib/03_coalescing_droplet_neck.glsl) |
@@ -422,6 +450,8 @@ Set `uTime` to elapsed seconds to see the splash crown develop, the Kelvin wake 
 | [![Shore break render](previews/liquids/13_shore_break.jpg)](liquids/lib/13_shore_break.glsl) | [![Rain rings on a pond render](previews/liquids/14_rain_rings_on_a_pond.jpg)](liquids/lib/14_rain_rings_on_a_pond.glsl) | [![River riffle over cobbles render](previews/liquids/15_river_riffle_over_cobbles.jpg)](liquids/lib/15_river_riffle_over_cobbles.glsl) |
 
 ## Snow and ice formations
+
+Sun cups (07), penitentes (08) and the footprint (10) support `uCamMode = 1` and studio, neutral, grazing and backlit presets through `uLightMode = 0…3`. Use `uPressure = -1` for untouched powder, 0 for the settled print and 1 for maximum loading.
 
 The footprint shader accepts `uPressure` from −1 (untouched snow) to +1 (full compression). Zero shows a partly compressed print.
 
@@ -474,6 +504,8 @@ The pine cone opens as `uOpen` moves from −1 to +1. Its default value of zero 
 
 
 ## Animal surface structures
+
+Butterfly scales (04), nautilus (06), hinged bivalve (07) and suction cups (10) support `uCamMode = 1` for macro detail. Set `uLightMode` to 0 for studio lighting, 1 for neutral grayscale, 2 for grazing light or 3 for backlighting. Studies 04, 07 and 10 loop in three seconds. Their preview frame is at 1.2 seconds.
 
 In the iris study, vary `uDilation` from 0 to 1 to widen the pupil and compress the surrounding fibres while the outer iris stays fixed.
 

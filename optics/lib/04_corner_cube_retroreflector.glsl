@@ -5,7 +5,17 @@ precision highp float;
 precision highp int;
 uniform vec2 uResolution;
 uniform float uOpen;
+uniform int uLightMode; // 0 studio, 1 neutral, 2 grazing, 3 backlit
+uniform int uCamMode;   // 1 macro
 out vec4 fragColor;
+
+vec4 resolveLight(vec3 rgb) {
+    // Smooth shoulder for the brightest reflections, linear below .74.
+    vec3 high = max(rgb - .74, vec3(0));
+    rgb = min(rgb, vec3(.74)) + .25 * (1.0 - exp(-high / .25));
+    if (uLightMode == 1) rgb = vec3(dot(rgb, vec3(.2126,.7152,.0722)));
+    return vec4(rgb, 1);
+}
 
 float hashCell(ivec2 p) {
     uint h = uint(p.x)*2246822519u + uint(p.y)*3266489917u + 1597334677u;
@@ -43,6 +53,9 @@ vec3 cameraRay(vec2 p,vec3 eye,vec3 aim,float focal) {
 }
 
 vec3 studio(vec3 dir) {
+    // Rotate the studio around the workpiece without moving the camera.
+    if(uLightMode==2)dir.xy=vec2(-dir.y,dir.x);
+    if(uLightMode==3)dir.xy=-dir.xy;
     float sky=smoothstep(-.32,.80,dir.z);
     vec3 c=mix(vec3(.097,.107,.105),vec3(.50,.57,.61),sky);
     float strip=dot(dir,normalize(vec3(-.58,-.21,.74)));
@@ -104,18 +117,21 @@ vec3 reflector(vec2 uv,vec3 rd){
     vec3 outgoing=localDir(dir);
     pos+=dir*((depth-dot(pos,axis))/max(.0001,dot(dir,axis)));
     vec2 exitUV=localDir(pos).xy;
-    vec3 env=opticsRoom(outgoing);
-    // Finite inspection-bench reflections move across the two-bounce corners.
-    vec2 room=exitUV+outgoing.xy*(.77/max(.24,abs(outgoing.z)));
-    vec2 frame=abs(fract(room*vec2(2.2,1.6))-.5);
-    float crossbar=1.-smoothstep(.008,.020,min(frame.x,frame.y));
-    float haze=exp(-square((room.y+.42*room.x-.28)/.26));
-    env=mix(env,vec3(.71,.76,.75),.40*haze);
-    env*=1.-.32*crossbar;
-
-    if(hits>2.5){
+    vec3 env;
+    if(hits<=2.5){
+        env=opticsRoom(outgoing);
+        // Finite inspection-bench reflections move across the two-bounce corners.
+        vec2 room=exitUV+outgoing.xy*(.77/max(.24,abs(outgoing.z)));
+        vec2 frame=abs(fract(room*vec2(2.2,1.6))-.5);
+        float crossbar=1.-smoothstep(.008,.020,min(frame.x,frame.y));
+        float haze=exp(-square((room.y+.42*room.x-.28)/.26));
+        env=mix(env,vec3(.71,.76,.75),.40*haze);
+        env*=1.-.32*crossbar;
+    }else{
         // Image a slotted annular source at finite conjugate around the camera.
         vec2 footprint=exitUV+(outgoing.xy+rd.xy)*1.08-vec2(.23*uOpen,.035*uOpen);
+        if(uLightMode==2)footprint.x+=.09;
+        if(uLightMode==3)footprint.y-=.12;
         float rad=length(footprint),theta=atan(footprint.y,footprint.x+1.e-7);
         float cut=.41+.59*smoothstep(.05,.16,abs(sin(3.*theta+.67)));
         float ring=exp(-square((rad-.122)/.015))*cut;
@@ -128,10 +144,6 @@ vec3 reflector(vec2 uv,vec3 rd){
 vec3 cubeView(vec2 p){
     vec3 eye=vec3(.41+.21*uOpen,-1.25,1.28);
     vec3 rd=cameraRay(p,eye,vec3(0.,0.,.268),1.48);
-    vec2 ground=(eye-rd*eye.z/rd.z).xy;
-    vec3 c=vec3(.235,.254,.255)+.043*(cloud(ground*14.)-.5);
-    float sh=length((ground-vec2(.081,.083))/vec2(.43,.27));
-    c*=.55+.45*smoothstep(.70,1.23,sh);
     vec3 right=normalize(vec3(.9986,-.053,0.));
     vec3 front=normalize(vec3(-.030,-.565,.824));
     vec3 up=normalize(cross(front,right));
@@ -147,7 +159,9 @@ vec3 cubeView(vec2 p){
     float lo=min(nearT,farT),hi=max(nearT,farT);
     vec3 shellN=vec3(0.,0.,1.);
     for(int k=0;k<3;k++){
-        float t=(-.031-planeOrigin[k])/planeDir[k];
+        float denominator=planeDir[k];
+        if(denominator==0.)denominator=-1e-12;
+        float t=(-.031-planeOrigin[k])/denominator;
         if(planeDir[k]>0.){
             if(t>lo){lo=t;shellN=normalize(vec3(-ex[k],-ey[k],0.));}
         }else hi=min(hi,t);
@@ -155,18 +169,24 @@ vec3 cubeView(vec2 p){
     if(lo<=hi){
         vec3 hit=o+lo*d;
         float edge=lipDistance(hit.xy);
+        if(shellN.z>.5 && edge>0.)return reflector(hit.xy,d);
         float cut=.5+.5*cos(hit.z*1110.);
-        c=metal(hit,shellN,d,vec3(.125,.143,.15))*(.73+.07*cut);
-        if(shellN.z>.5){
-            c+=.20*exp(-abs(edge+.027)*550.)+.17*exp(-abs(edge+.005)*500.);
-            if(edge>0.)c=reflector(hit.xy,d);
-        }
+        vec3 shell=metal(hit,shellN,d,vec3(.125,.143,.15))*(.73+.07*cut);
+        if(shellN.z>.5)
+            shell+=.20*exp(-abs(edge+.027)*550.)+.17*exp(-abs(edge+.005)*500.);
+        return shell;
     }
+    // Only miss rays see the five-octave worktop.
+    vec2 ground=(eye-rd*eye.z/rd.z).xy;
+    vec3 c=vec3(.235,.254,.255)+.043*(cloud(ground*14.)-.5);
+    float sh=length((ground-vec2(.081,.083))/vec2(.43,.27));
+    c*=.55+.45*smoothstep(.70,1.23,sh);
     return c;
 }
 void main(){
     vec2 p=coord(),px=1./vec2(min(uResolution.x,uResolution.y));
+    if(uCamMode==1){p=p*.4+vec2(.085,-.16);px*=.4;}
     vec3 c=vec3(0.);
     for(int j=0;j<2;j++)for(int i=0;i<2;i++)c+=cubeView(p+(vec2(i,j)-.5)*px*.5);
-    fragColor=vec4(c*.25,1.);
+    fragColor=resolveLight(c*.25);
 }
