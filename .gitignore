@@ -4,3 +4,7 @@ fur/review/*/
 fibres/review/*/*
 !fibres/review/*/qa_sheet.png
 !fibres/review/*/orbit_strip.png
+
+# Generated offline study browser and Python caches
+/gallery.html
+__pycache__/
