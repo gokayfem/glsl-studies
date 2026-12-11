@@ -6,8 +6,21 @@ precision highp int;
 uniform vec2 uResolution;
 uniform float uOpen;
 uniform float uTime;
+uniform int uLightMode; // 0 studio, 1 neutral, 2 grazing, 3 backlit
+uniform int uCamMode;   // 1 macro
 out vec4 fragColor;
 const float PI=3.14159265359, TAU=6.28318530718;
+// Round the two reversals of the three-second cycle. Keep the
+// original camera and material phase at both 0 and 1.2 seconds.
+float studyTime;
+float loopTime(){
+    float t=1.5-abs(3.*fract(uTime/3.)-1.5);
+    float d=min(t,1.5-t);
+    if(d>=.30)return t;
+    float u=d/.30;
+    float eased=.30*u*u*(2.-u);
+    return t<.75?eased:1.5-eased;
+}
 float sat(float x){return clamp(x,0.,1.);}
 float gauss(float x){return exp(-x*x);}
 mat2 spin(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
@@ -32,7 +45,7 @@ vec3 softLight(vec3 paint,vec3 n,vec3 view,vec3 key,float spec,float polish,floa
 }
 
 const vec3 KEY=vec3(-.58,-.47,.86);
-float pressure(){return clamp(.36+.64*uOpen+.38*sin(1.3*uTime),0.,1.);}
+float pressure(){return clamp(.36+.64*uOpen+.38*sin(1.3*studyTime),0.,1.);}
 vec2 axisAt(float x){return vec2(.08+.23*sin(1.33*x),-.15+.10*cos(x*1.1));}
 float armWidth(float x){return .48-.13*tanh(.9*x);}
 vec4 cupFrame(vec3 p,int i){
@@ -49,7 +62,7 @@ vec4 cupForm(vec4 local){
     float press=pressure();vec3 q=local.xyz/local.w;
     q.y/=1.-.18*press;q.x+=.13*press*q.y;
     float a=atan(q.y,q.x),r=length(q.xy);
-    float load=pow(.5+.5*cos(a+.53),7.);
+    float load=pow(sat(.5+.5*cos(a+.53)),7.);
     float edge=1.+.031*sin(5.*a+.6)+.015*sin(9.*a)-.29*press*load+.11*press*cos(2.*a-.55);
     float t=r/edge;
     float collar=gauss((t-(.83-.17*press*load))/(.112+.13*press*load));
@@ -63,19 +76,30 @@ vec4 cupForm(vec4 local){
     d=max(d,-.28-q.z);
     return vec4(d*local.w*.55,t,collar,hole);
 }
+// Each literal index lets the compiler fold the rest frame, including
+// the arm profile, rotations and cup radius. Carry both CSG results.
+void addCup(vec3 p,int i,inout float arm,inout vec2 hit){
+    vec4 q=cupFrame(p,i);
+    if(abs(q.x)>q.w*1.48+.15)return;
+    vec4 form=cupForm(q);
+    float cavity=max(form.y-.898,-.16-q.z/q.w)*q.w;
+    arm=max(arm,-cavity);
+    if(form.x<hit.x)hit=vec2(form.x,1.+float(i));
+}
 vec2 field(vec3 p){
     vec2 axis=axisAt(p.x);float radius=armWidth(p.x);
     float arm=(length((p.yz-axis)/vec2(radius,.77*radius))-1.)*.71*radius;
     vec2 hit=vec2(8.,0.);
-    for(int i=0;i<10;i++){
-        vec4 q=cupFrame(p,i);
-        if(abs(q.x)>q.w*1.48+.15)continue;
-        vec4 form=cupForm(q);
-        float cavity=max(form.y-.898,-.16-q.z/q.w)*q.w;
-        arm=max(arm,-cavity);
-        float d=form.x;
-        if(d<hit.x)hit=vec2(d,1.+float(i));
-    }
+    addCup(p,0,arm,hit);
+    addCup(p,1,arm,hit);
+    addCup(p,2,arm,hit);
+    addCup(p,3,arm,hit);
+    addCup(p,4,arm,hit);
+    addCup(p,5,arm,hit);
+    addCup(p,6,arm,hit);
+    addCup(p,7,arm,hit);
+    addCup(p,8,arm,hit);
+    addCup(p,9,arm,hit);
     return arm<hit.x?vec2(arm,0.):hit;
 }
 vec3 backdrop(vec2 uv){return mix(vec3(.033,.112,.135),vec3(.14,.27,.257),.46+.27*noise2(uv*1.5)+.18*uv.y);}
@@ -94,15 +118,20 @@ vec3 colorHit(vec3 p,vec3 n,vec3 v,vec3 l,float sh,float id){
     lining=mix(lining,vec3(.88,.765,.656),.77*lip);
     float side=smoothstep(.08,.25,q.z/q.w);
     lining=mix(lining,vec3(.66,.37,.30),(1.-side)*smoothstep(.78,.95,t));
-    lining*=.96+.07*grain(p.xy*84.);
+    // The rim stretches with its own cup, including the fine pigment.
+    float pores=grain(q.xy*84.);
+    float mottling=noise2(q.xy*27.+q.z*5.);
+    lining*=.93+.11*pores+.04*mottling;
+    lining-=vec3(.03,.06,.05)*lip*smoothstep(.55,.80,mottling);
     vec3 result=softLight(lining,n,v,l,.18+.22*lip,57.,sh);
-    return result+vec3(.08,.039,.017)*pow(1.-max(0.,dot(v,n)),3.);
+    return result+vec3(.08,.039,.017)*pow(1.-sat(dot(v,n)),3.);
 }
 // visibility uses the clearance / travel penumbra estimate described by Inigo Quilez in his softshadow() article (archived at https://vodacek.zvb.cz/archiv/102.html).
 // Orthographic macro camera with a depth-tested surface and a finite contact shadow.
 vec3 surfaceNormal(vec3 p,float e){
     vec3 a=vec3(e,0,0);
-    return normalize(vec3(field(p+a).x-field(p-a).x,field(p+a.yxy).x-field(p-a.yxy).x,field(p+a.yyx).x-field(p-a.yyx).x));
+    vec3 gradient=vec3(field(p+a).x-field(p-a).x,field(p+a.yxy).x-field(p-a.yxy).x,field(p+a.yyx).x-field(p-a.yyx).x);
+    return dot(gradient,gradient)>1e-15?normalize(gradient):vec3(0.,0.,1.);
 }
 float visibility(vec3 p,vec3 light,float bias){
     float travel=bias,illumination=1.;
@@ -127,16 +156,25 @@ vec3 traceScene(vec2 uv,vec3 eye,vec3 target,float zoom){
     vec3 p=origin-view*travel;
     if(travel>13.)return backdrop(uv);
     vec3 normal=surfaceNormal(p,.0018);
-    vec3 key=normalize(KEY);
+    vec3 key=normalize(uLightMode==2?vec3(-.94,-.25,.16):
+                       uLightMode==3?vec3(.32,.87,.36):KEY);
     float shadow=visibility(p+normal*.004,key,.013);
     return colorHit(p,normal,view,key,shadow,hit.y);
 }
 
 vec3 sampleFrame(vec2 uvScreen){return traceScene(spin(.31)*uvScreen,vec3(.69,-2.3,2.55),vec3(.04,.05,.07),.70);}
 void main(){
+    studyTime=loopTime();
     vec2 uv=screen();
+    if(uCamMode==1)uv=uv*.40+vec2(-.37,-.10);
     const vec2 taps[4]=vec2[4](vec2(-.36,-.13),vec2(.13,-.36),vec2(.36,.13),vec2(-.13,.36));
     vec3 sum=vec3(0.);
-    for(int i=0;i<4;i++)sum+=sampleFrame(uv+pixel()*taps[i]);
-    fragColor=vec4(.25*sum,1.);
+    for(int i=0;i<4;i++)sum+=sampleFrame(uv+(uCamMode==1?.4:1.)*pixel()*taps[i]);
+    // Roll off highlights after resolving all four taps. Leave
+    // midtones and shadows untouched and keep neutral output exact.
+    vec3 rgb=max(.25*sum,vec3(0.));
+    vec3 high=max(rgb-.72,vec3(0.));
+    rgb=min(rgb,vec3(.72))+.27*(1.-exp(-high/.27));
+    if(uLightMode==1)rgb=vec3(dot(rgb,vec3(.2126,.7152,.0722)));
+    fragColor=vec4(rgb,1.);
 }

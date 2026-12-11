@@ -2,10 +2,21 @@
 // Hash adapted from David Hoskins, Hash without Sine. See THIRD_PARTY_NOTICES.md.
 // Credits: https://github.com/gokayfem/glsl-studies/blob/main/credit.md#shader-ice-lib-08-penitente-spikes
 // High-altitude penitente field, looking obliquely across eroded ice blades.
-// uResolution is the viewport size in pixels. No optional uniforms.
+// uResolution is the viewport size in pixels.
 precision highp float;
+precision highp int;
 uniform vec2 uResolution;
+uniform int uLightMode; // 0 studio, 1 neutral, 2 grazing, 3 backlit
+uniform int uCamMode;   // 1 macro
 out vec4 fragColor;
+
+// A smooth shoulder preserves separation between the brightest ice facets.
+vec4 resolveSnow(vec3 rgb) {
+    vec3 high = max(rgb - .82, vec3(0));
+    rgb = min(rgb, vec3(.82)) + .17 * (1.0 - exp(-high / .17));
+    if (uLightMode == 1) rgb = vec3(dot(rgb, vec3(.2126,.7152,.0722)));
+    return vec4(rgb, 1);
+}
 
 float hash(vec2 p) {
     vec3 q = fract(p.xyx * vec3(.1031,.11369,.13787));
@@ -60,7 +71,7 @@ float carved(vec3 local,vec2 axes,float height,float seed) {
     float flute = .068*sin(q.y*12.0+3.1*t+seed)+.037*sin(15.0*q.x-2.9*t);
     return profile+pow(t,.75)-1.0+flute*breadth;
 }
-void blade(inout Hit hit,vec3 ro,vec3 rd,vec2 id) {
+void intersectBlade(inout Hit hit,vec3 ro,vec3 rd,vec2 id,bool shadow) {
     float seed = hash(id+8.3);
     vec2 center = id+.5+.81*(vec2(hash(id+1.9),hash(id+3.8))-.5);
     center.x += .29*sin(id.y*1.17+id.x*.43);
@@ -81,6 +92,7 @@ void blade(inout Hit hit,vec3 ro,vec3 rd,vec2 id) {
         vec2 direction = vec2(cos(a)/wide,sin(a)/longSide);
         vec3 plane = vec3(direction,(.82+.25*hash(id+float(i)*2.6))/height);
         clipFace(org,ray,plane,1.0,nearT,farT,face);
+        if (nearT >= farT) return;
     }
     clipFace(org,ray,vec3(.45,-.28,1),height*(.85+.14*seed),nearT,farT,face);
     // A secondary scalloped facet truncates one side of the ridge.
@@ -97,6 +109,8 @@ void blade(inout Hit hit,vec3 ro,vec3 rd,vec2 id) {
         distanceToSurface = carved(local,axes,height,seed);
     }
     if(t>=farT || distanceToSurface>.02 || local.z<-.02) return;
+    // A shadow ray needs only the first confirmed intersection.
+    if (shadow) { hit.seed=seed; return; }
     nearT=t;
     if(t>.0011 && distanceToSurface>-.035) {
         float e=.003;
@@ -106,6 +120,9 @@ void blade(inout Hit hit,vec3 ro,vec3 rd,vec2 id) {
     }
     face.z -= dot(face.xy,lean);
     hit = Hit(nearT,normalize(vec3(transpose(rotation)*face.xy,face.z)),local,seed);
+}
+void blade(inout Hit hit,vec3 ro,vec3 rd,vec2 id) {
+    intersectBlade(hit,ro,rd,id,false);
 }
 Hit traceField(vec3 ro,vec3 rd,float maximum,int steps) {
     Hit hit = Hit(maximum,vec3(0,0,1),vec3(0),-1.0);
@@ -134,26 +151,32 @@ vec3 horizon(vec3 rd) {
 }
 void main() {
     vec2 uv = sceneCoord();
+    if (uCamMode == 1) uv = .4*uv + vec2(.0,-.34);
     vec3 ro = vec3(.41,-2.53,1.97);
     vec3 rd = normalize(vec3(uv.x*.67,1.0,-.215+.49*uv.y));
     float ground = rd.z<-.001 ? -ro.z/rd.z : 90.0;
     Hit h = traceField(ro,rd,min(ground,45.0),42);
-    if(h.seed<0.0 && ground>44.0) {fragColor=vec4(horizon(rd),1);return;}
+    if(h.seed<0.0 && ground>44.0) {fragColor=resolveSnow(horizon(rd));return;}
     vec3 p = ro+h.t*rd;
     vec3 n = h.normal;
     float grains = fbm(p.xy*17.0+p.z*3.8);
     float channels = fbm(vec2((p.x+.27*p.y-.21*p.z)*19.0,p.z*2.9));
     n = normalize(n+vec3(.16*(channels-.5),.15*(grains-.5),0));
-    float sun = max(dot(n,sunlight),0.0);
+    vec3 light = uLightMode == 2 ? normalize(vec3(-.94,-.21,.16)) :
+                 uLightMode == 3 ? normalize(vec3(-.73,.58,.42)) : sunlight;
+    float sun = max(dot(n,light),0.0);
     // Nearby blades occlude direct light in the channels between them.
     Hit blocker = Hit(4.5,vec3(0),vec3(0),-1.0);
-    for(int j=-1;j<=1;j++) for(int i=-3;i<=0;i++)
-        blade(blocker,p+.019*n,sunlight,floor(p.xy)+vec2(i,j));
+    if (sun > 0.) {
+        for(int j=-1;j<=(uLightMode==3?3:1) && blocker.seed<0.;j++)
+            for(int i=-3;i<=0 && blocker.seed<0.;i++)
+                intersectBlade(blocker,p+.019*n,light,floor(p.xy)+vec2(i,j),true);
+    }
     float lit = blocker.seed<0.0 ? 1.0 : .16;
     float cavity = .71+.29*smoothstep(.0,.90,p.z);
     vec3 c = vec3(.48,.61,.69)*cavity+vec3(.49,.39,.27)*sun*lit;
     if(h.seed<0.0) c = mix(c,vec3(.53,.54,.51),.36*fbm(p.xy*2.5));
     c += (.092*channels+.046*grains-.066)*cavity;
     c = mix(c,vec3(.72,.77,.78),smoothstep(8.0,46.0,h.t)*.56);
-    fragColor = vec4(c,1);
+    fragColor = resolveSnow(c);
 }

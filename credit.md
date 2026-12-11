@@ -1801,6 +1801,7 @@ These studies follow the first 150 subjects in the project’s GLSL study union 
 - **Feature and reference** Long swell crests and a floating object as a scale cue. [Woods Hole Oceanographic Institution](https://www.whoi.edu/ocean-learning-hub/ocean-facts/what-causes-ocean-waves/)
 - **Local helper or formula** [David Hoskins, hash](THIRD_PARTY_NOTICES.md#david-hoskins--hash-without-sine)
 - **First commit** [c3a6f6c](https://github.com/gokayfem/glsl-studies/commit/c3a6f6c708fc2b2c2a74247e426fe0e7d000842b)
+- **Local refinement** Elevation bounds, cloud masking and an optional three-second swell cycle.
 
 #### Shader `liquids-lib-13-shore-break`
 
@@ -1822,6 +1823,7 @@ These studies follow the first 150 subjects in the project’s GLSL study union 
 - **Feature and reference** Water depth, substrate and standing waves at a riffle. [River Habitat Survey field manual, section C](https://www.riverhabitatsurvey.org/RHSfiles/RHSmanual/SectionCRifflesPoolsPointBars.html)
 - **Local helper or formula** [David Hoskins, hash](THIRD_PARTY_NOTICES.md#david-hoskins--hash-without-sine)
 - **First commit** [c3a6f6c](https://github.com/gokayfem/glsl-studies/commit/c3a6f6c708fc2b2c2a74247e426fe0e7d000842b)
+- **Local refinement** Layer height bounds and a periodic downstream flow option.
 
 ### Snow and ice formations
 
@@ -1873,6 +1875,7 @@ These studies follow the first 150 subjects in the project’s GLSL study union 
 - **Feature and reference** Shallow ablation hollows and the location of surface dirt. [Betterton, figure 2 and discussion of surface dirt](https://arxiv.org/abs/physics/0007099)
 - **Local helper or formula** [David Hoskins, hash](THIRD_PARTY_NOTICES.md#david-hoskins--hash-without-sine)
 - **First commit** [c3a6f6c](https://github.com/gokayfem/glsl-studies/commit/c3a6f6c708fc2b2c2a74247e426fe0e7d000842b)
+- **Local refinement** Per-fragment reuse of basin centres and curvatures across height and normal queries.
 
 #### Shader `ice-lib-08-penitente-spikes`
 
@@ -1880,6 +1883,7 @@ These studies follow the first 150 subjects in the project’s GLSL study union 
 - **Feature and reference** Alignment and spacing of penitentes on the Chajnantor plateau. [Babak Tafreshi, ESO](https://www.hq.eso.org/public/images/uhd_01_aec_166/)
 - **Local helper or formula** [David Hoskins, hash](THIRD_PARTY_NOTICES.md#david-hoskins--hash-without-sine)
 - **First commit** [c3a6f6c](https://github.com/gokayfem/glsl-studies/commit/c3a6f6c708fc2b2c2a74247e426fe0e7d000842b)
+- **Local refinement** Convex interval rejection and first-blocker visibility tests.
 
 #### Shader `ice-lib-09-refrozen-granular-crust`
 
@@ -1894,6 +1898,7 @@ These studies follow the first 150 subjects in the project’s GLSL study union 
 - **Feature and reference** Compaction under load and displaced snow around the impression. [Floyer and Jamieson’s snow penetration experiments](https://arc.lib.montana.edu/snow-science/objects/issw-2006-555-561.pdf)
 - **Local helper or formula** [David Hoskins, hash](THIRD_PARTY_NOTICES.md#david-hoskins--hash-without-sine) · [Inigo Quilez, distance formulation](#distance-formulas)
 - **First commit** [c3a6f6c](https://github.com/gokayfem/glsl-studies/commit/c3a6f6c708fc2b2c2a74247e426fe0e7d000842b)
+- **Local refinement** Separate evaluations for the compressed tread and displaced powder bank.
 
 #### Shader `ice-lib-11-meltwater-channels-incised-into-ice`
 
@@ -2052,6 +2057,7 @@ These studies follow the first 150 subjects in the project’s GLSL study union 
 - **Feature and reference** Overlapping blue and brown scale blades lift off the membrane, with toothed tips and angle-sensitive longitudinal ridges. Scale microscopy and scatterometry informed the overlap, longitudinal sculpture and angle-sensitive blue reflection. [M. A. Giraldo and D. G. Stavenga, Brilliant iridescence of Morpho butterfly wing scales is due to both a thin film lower lamina and a multilayered upper lamina](https://pmc.ncbi.nlm.nih.gov/articles/PMC4841846/)
 - **Local helper or formula** visibility() uses the published clearance-to-travel ratio in its finite shadow march. [Iñigo Quilez, Free penumbra shadows for raymarching distance fields — softshadow()](https://vodacek.zvb.cz/archiv/102.html)
 - **Repository history** [File history](https://github.com/gokayfem/glsl-studies/commits/main/animal/lib/04_ridged_butterfly_wing_scales.glsl)
+- **Local refinement** Blade bounds, crossrib contrast and view-dependent pigment modulation.
 
 #### Shader `animal-lib-05-radial-limpet-shell-ribs`
 
@@ -2066,6 +2072,7 @@ These studies follow the first 150 subjects in the project’s GLSL study union 
 - **Feature and reference** Recessed septa spiral into the large pearly body chamber, with a pale cut lip and striped outer wall. Bisected Nautilus pompilius specimen informed the cutaway and the relative sizes of the chambers. [Smithsonian National Museum of Natural History, Q?rius collection, Chambered Nautilus, specimen 11004283](https://qrius.si.edu/browse/object/11004283) · Cutaway specimen photograph used to check the outer aperture, polished cut edges and spacing of the septa. [Chris 73, NautilusCutawayLogarithmicSpiral.jpg](https://commons.wikimedia.org/wiki/File:NautilusCutawayLogarithmicSpiral.jpg)
 - **Local helper or formula** visibility() uses the published clearance-to-travel ratio in its finite shadow march. [Iñigo Quilez, Free penumbra shadows for raymarching distance fields — softshadow()](https://vodacek.zvb.cz/archiv/102.html)
 - **Repository history** [File history](https://github.com/gokayfem/glsl-studies/commits/main/animal/lib/06_chambered_nautilus_spiral.glsl)
+- **Local refinement** Whorl bounds, a shadow query across the aperture seam and nacre growth bands.
 
 #### Shader `animal-lib-07-hinged-bivalve-shell-with-growth-lines`
 
@@ -2073,6 +2080,7 @@ These studies follow the first 150 subjects in the project’s GLSL study union 
 - **Feature and reference** A muscle scar marks the concave valve opposite the warm, ribbed exterior across a shared hinge. The illustrated specimen and hinge discussion informed the commarginal increments and shared dorsal hinge. [Warren D. Allmon and Paula M. Mikkelsen, with specimen PRI 76728 from the Paleontological Research Institution, Class Bivalvia](https://www.digitalatlasofancientlife.org/learn/mollusca/bivalvia/)
 - **Local helper or formula** visibility() uses the published clearance-to-travel ratio in its finite shadow march. [Iñigo Quilez, Free penumbra shadows for raymarching distance fields — softshadow()](https://vodacek.zvb.cz/archiv/102.html)
 - **Repository history** [File history](https://github.com/gokayfem/glsl-studies/commits/main/animal/lib/07_hinged_bivalve_shell_with_growth_lines.glsl)
+- **Local refinement** Conservative valve bounds, margin growth lines and angle-dependent lining colour.
 
 #### Shader `animal-lib-08-sea-urchin-spine-sockets`
 
@@ -2094,6 +2102,7 @@ These studies follow the first 150 subjects in the project’s GLSL study union 
 - **Feature and reference** One-sided pressure compresses a grooved sucker disc and buckles its raised sealing lip. The sucker section and morphology informed the flexible rim, grooved infundibulum and central orifice. [Francesca Tramacere, Alexander Kovalev, Thomas Kleinteich, Stanislav N. Gorb and Barbara Mazzolai, Structure and mechanical properties of Octopus vulgaris suckers](https://pmc.ncbi.nlm.nih.gov/articles/PMC3869157/)
 - **Local helper or formula** visibility() uses the published clearance-to-travel ratio in its finite shadow march. [Iñigo Quilez, Free penumbra shadows for raymarching distance fields — softshadow()](https://vodacek.zvb.cz/archiv/102.html)
 - **Repository history** [File history](https://github.com/gokayfem/glsl-studies/commits/main/animal/lib/10_suction_cup_with_a_deformable_sealing_rim.glsl)
+- **Local refinement** Fixed cup frames and local-space pigment on the pressure-deformed rim.
 
 #### Shader `animal-lib-11-jointed-insect-antenna`
 
@@ -2308,6 +2317,7 @@ These studies follow the first 150 subjects in the project’s GLSL study union 
 - **Study** [Corner-cube retroreflector](optics/lib/04_corner_cube_retroreflector.glsl)
 - **Feature and reference** Three orthogonal mirror faces return a ring source within the triangular aperture. The three perpendicular faces, six ray orders and reversed return direction informed the aperture and its off-axis response. [Thorlabs, Mounted Hollow Retroreflector Mirrors](https://www.thorlabs.com/catalogpages/Obsolete/2025/HRR201-M01.pdf) · Repository render used as the visual benchmark for material response and presentation. [gokayfem/glsl-studies, interfaces/10_dispersive_prism](https://github.com/gokayfem/glsl-studies/blob/main/previews/interfaces/10_dispersive_prism.jpg)
 - **Repository history** [File history](https://github.com/gokayfem/glsl-studies/commits/main/optics/lib/04_corner_cube_retroreflector.glsl)
+- **Local refinement** Visibility-based evaluation of the worktop, housing and finite light source.
 
 #### Shader `optics-lib-05-frosted-transmissive-diffuser`
 

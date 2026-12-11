@@ -4,9 +4,20 @@
 // Boot track | imprinted lug cavities, a collapsed welt and displaced powder.
 // uResolution: viewport in pixels. Optional uPressure: -1 untouched, 0 settled footprint, +1 deeper loading.
 precision highp float;
+precision highp int;
 uniform vec2 uResolution;
 uniform float uPressure;
+uniform int uLightMode; // 0 studio, 1 neutral, 2 grazing, 3 backlit
+uniform int uCamMode;   // 1 macro
 out vec4 fragColor;
+
+// A smooth shoulder preserves separation between the brightest ice facets.
+vec4 resolveSnow(vec3 rgb) {
+    vec3 high = max(rgb - .82, vec3(0));
+    rgb = min(rgb, vec3(.82)) + .17 * (1.0 - exp(-high / .17));
+    if (uLightMode == 1) rgb = vec3(dot(rgb, vec3(.2126,.7152,.0722)));
+    return vec4(rgb, 1);
+}
 
 const float PI=3.14159265;
 const float TAU=6.28318531;
@@ -76,24 +87,31 @@ vec2 boot(vec2 world){
     return mat2(.936,-.352,.352,.936)*p;
 }
 float terrain(vec2 world){
+    float weight=1.+min(0.,uPressure)+.30*max(0.,uPressure);
     vec2 p=boot(world);
     float undisturbed=.067*fbm(world*3.)+.010*noise2(world*34.);
+    if (weight<=0.) return undisturbed;
     float d=outline(p)+.030*(noise2(p*20.)-.5)+.012*(noise2(p*53.)-.5);
     float cut=1.-smoothstep(-.060,.023,d);
-    float weight=1.+min(0.,uPressure)+.30*max(0.,uPressure);
     // Powder piles migrate away from the footprint as loading increases.
     vec2 outward=normalize(vec2(p.x-.024,.38*p.y)+vec2(.0001));
     vec2 source=p-outward*.054*weight*gauss((d-.035)/.12);
-    float pressure=.137+.045*gauss((p.y+.45)*4.)+.023*gauss((p.y-.39)*3.);
-    float tread=1.-smoothstep(-.009,.008,lugs(p)+.009*(noise2(p*45.)-.5));
-    float floorZ=-pressure-.038*tread+.007*fbm(p*43.);
     // Heel strike and toe roll eject asymmetric fans. Low sections of
     // the berm crumble back onto the compacted shoulder.
     float toe=gauss((p.y-.72)/.24)*gauss((p.x+.085)/.25);
     float heel=gauss((p.y+.57)/.19)*smoothstep(-.09,.20,p.x);
     float push=.18+.67*smoothstep(.25,.70,noise2(p*8.)+.17*p.x)+.70*toe+.52*heel;
-    float bank=.093*push*gauss((d-.051-.029*noise2(p*19.))/.060);
-    bank+=.15*chunks(source)*gauss((d-.09-.048*toe)/(.105+.048*toe))*push;
+    // Outside the tread the bank still contributes. Inside the cut,
+    // keep the displaced chunks but skip the exterior bank.
+    float bank=0.;
+    if (cut<1.) {
+        bank=.093*push*gauss((d-.051-.029*noise2(p*19.))/.060);
+        bank+=.15*chunks(source)*gauss((d-.09-.048*toe)/(.105+.048*toe))*push;
+    }
+    if (cut==0.) return mix(undisturbed,undisturbed+bank,clamp(weight,0.,1.3));
+    float pressure=.137+.045*gauss((p.y+.45)*4.)+.023*gauss((p.y-.39)*3.);
+    float tread=1.-smoothstep(-.009,.008,lugs(p)+.009*(noise2(p*45.)-.5));
+    float floorZ=-pressure-.038*tread+.007*fbm(p*43.);
     floorZ+=.081*chunks(source+2.3)*gauss((d+.048)/.045)*(1.-smoothstep(.32,.78,push));
     return mix(undisturbed, mix(undisturbed+bank,floorZ,cut),clamp(weight,0.,1.3));
 }
@@ -115,7 +133,8 @@ vec3 shade(vec2 screen){
     float grit=noise2(p*107.)+.45*noise2(p*177.);
     vec3 pos=vec3(p,h+.0032*grit*(1.-.7*compact));
     vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
-    vec3 sun=normalize(vec3(-.65,.43,.81));
+    vec3 sun=normalize(uLightMode==2 ? vec3(-.90,.26,.20) :
+                       uLightMode==3 ? vec3(.34,.74,.49) : vec3(-.65,.43,.81));
     float diffuse=max(dot(n,sun),0.);
     float shadow=0.;
     // Soft cast shadows from the broken lip and lug shoulders into the track.
@@ -131,5 +150,6 @@ vec3 shade(vec2 screen){
 }
 void main(){
     vec2 p=viewport(), offset=pixel()*vec2(.24,.17);
-    fragColor=vec4(.5*(shade(p-offset)+shade(p+offset)),1.);
+    if (uCamMode==1) { p=p*.4+vec2(.07,.25); offset*=.4; }
+    fragColor=resolveSnow(.5*(shade(p-offset)+shade(p+offset)));
 }

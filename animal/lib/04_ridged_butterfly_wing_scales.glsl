@@ -5,8 +5,21 @@ precision highp float;
 precision highp int;
 uniform vec2 uResolution;
 uniform float uTime;
+uniform int uLightMode; // 0 studio, 1 neutral, 2 grazing, 3 backlit
+uniform int uCamMode;   // 1 macro
 out vec4 fragColor;
 const float PI=3.14159265359, TAU=6.28318530718;
+// Round the two reversals of the three-second cycle. Keep the
+// original camera and material phase at both 0 and 1.2 seconds.
+float studyTime;
+float loopTime(){
+    float t=1.5-abs(3.*fract(uTime/3.)-1.5);
+    float d=min(t,1.5-t);
+    if(d>=.30)return t;
+    float u=d/.30;
+    float eased=.30*u*u*(2.-u);
+    return t<.75?eased:1.5-eased;
+}
 float sat(float x){return clamp(x,0.,1.);}
 float gauss(float x){return exp(-x*x);}
 mat2 spin(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
@@ -56,7 +69,12 @@ vec2 field(vec3 p){
     for(int j=-1;j<=1;j++){
         float y=row+float(j);float col=floor(p.x/.345-.47*mod(y,2.)+.5);
         for(int i=-1;i<=1;i++){
-            vec2 id=vec2(col+float(i),y);vec3 q=localScale(p.xy,id);vec3 s=scaleShape(q);
+            vec2 id=vec2(col+float(i),y);vec3 q=localScale(p.xy,id);
+            // Even the widest blade and lowest scallop cannot beat this hit.
+            float t=q.y+.44;
+            float bound=max((abs(q.x)-.951)*.18,max(-.266-t,t-1.031)*.58);
+            if(bound*.72>=hit.x)continue;
+            vec3 s=scaleShape(q);
             float d=max(s.x,abs(p.z-substrate-s.y)-.0045)*.72;
             if(d<hit.x)hit=vec2(d,1.+float(i+1)+3.*float(j+1));
         }
@@ -72,12 +90,17 @@ vec3 colorHit(vec3 p,vec3 n,vec3 v,vec3 l,float sh,float id){
     float col=floor(p.x/.345-.47*mod(row,2.)+.5)+mod(index,3.)-1.;
     vec3 q=localScale(p.xy,vec2(col,row)),s=scaleShape(q);float t=q.y+.44;
     float ridge=.5+.5*cos(TAU*s.z);
-    float optical=.5+.5*cos(1.3*n.x+1.85*q.z+.77*p.x+1.25*sin(uTime*.85)-.78);
-    vec3 blue=mix(vec3(.16,.105,.46),vec3(.09,.57,.78),pow(optical,2.6));
-    float flash=.16+.84*gauss((.90*p.x-.44*p.y+.64*(q.z-.5)+.40*sin(uTime))/1.02);
+    float optical=.5+.5*cos(1.3*n.x+1.85*q.z+.77*p.x+1.25*sin(studyTime*.85)-.78);
+    vec3 blue=mix(vec3(.16,.105,.46),vec3(.09,.57,.78),pow(sat(optical),2.6));
+    float flash=.16+.84*gauss((.90*p.x-.44*p.y+.64*(q.z-.5)+.40*sin(studyTime))/1.02);
     vec3 pigment=blue*(.31+.84*flash)*(.58+.54*ridge);
     float links=.5+.5*cos(t*186.+3.*q.x+.8*sin(TAU*s.z));
-    pigment+=vec3(.025,.030,.036)*links*(1.-ridge);
+    // Crossribs bridge the grooves. A slight phase shift between
+    // wavelengths separates the cyan and violet edges as the wing tilts.
+    float bridge=links*links*(1.-ridge);
+    vec3 sheen=cos(vec3(0.,1.8,3.4)+5.*dot(n,v)+2.3*q.z+1.1*t);
+    pigment*=1.+.13*sheen*flash;
+    pigment+=vec3(.043,.056,.069)*bridge;
     pigment=mix(pigment,vec3(.33,.29,.26),.34*smoothstep(.72,.98,t));
     pigment=mix(pigment,vec3(.225,.171,.131)*(.61+.42*ridge),.70*smoothstep(.85,.97,q.z));
     pigment+=vec3(.055,.071,.082)*gauss((s.x+.003)/.004);
@@ -87,7 +110,8 @@ vec3 colorHit(vec3 p,vec3 n,vec3 v,vec3 l,float sh,float id){
 // Orthographic macro camera with a depth-tested surface and a finite contact shadow.
 vec3 surfaceNormal(vec3 p,float e){
     vec3 a=vec3(e,0,0);
-    return normalize(vec3(field(p+a).x-field(p-a).x,field(p+a.yxy).x-field(p-a.yxy).x,field(p+a.yyx).x-field(p-a.yyx).x));
+    vec3 gradient=vec3(field(p+a).x-field(p-a).x,field(p+a.yxy).x-field(p-a.yxy).x,field(p+a.yyx).x-field(p-a.yyx).x);
+    return dot(gradient,gradient)>1e-15?normalize(gradient):vec3(0.,0.,1.);
 }
 float visibility(vec3 p,vec3 light,float bias){
     float travel=bias,illumination=1.;
@@ -105,23 +129,36 @@ vec3 traceScene(vec2 uv,vec3 eye,vec3 target,float zoom){
     vec3 origin=target+view*3.7+zoom*(uv.x*right+uv.y*up);
     float travel=0.; vec2 hit=vec2(1.,0.);
     for(int i=0;i<210;i++){
-        hit=field(origin-view*travel);
+        vec3 samplePos=origin-view*travel;
+        // To step less than .40, the unscaled blade distance must be < .752.
+        // That requires |x| < 5.14 and t > -1.57, hence height < .64.
+        if(samplePos.z-wingZ(samplePos.xy)>1.41){travel+=.40;continue;}
+        hit=field(samplePos);
         if(hit.x<.0008||travel>13.)break;
         travel+=clamp(hit.x*.74,.0006,.40);
     }
     vec3 p=origin-view*travel;
     if(travel>13.)return backdrop(uv);
     vec3 normal=surfaceNormal(p,.0018);
-    vec3 key=normalize(KEY);
+    vec3 key=normalize(uLightMode==2?vec3(-.94,-.25,.16):
+                       uLightMode==3?vec3(.32,.87,.36):KEY);
     float shadow=visibility(p+normal*.004,key,.013);
     return colorHit(p,normal,view,key,shadow,hit.y);
 }
 
-vec3 sampleFrame(vec2 uvScreen){return traceScene(spin(.36)*uvScreen,vec3(.62+.61*sin(uTime*.83),-2.2,1.67+.12*sin(uTime)),vec3(.0,0,.04),.61);}
+vec3 sampleFrame(vec2 uvScreen){return traceScene(spin(.36)*uvScreen,vec3(.62+.61*sin(studyTime*.83),-2.2,1.67+.12*sin(studyTime)),vec3(.0,0,.04),.61);}
 void main(){
+    studyTime=loopTime();
     vec2 uv=screen();
+    if(uCamMode==1)uv=uv*.40+vec2(.14,.12);
     const vec2 taps[4]=vec2[4](vec2(-.36,-.13),vec2(.13,-.36),vec2(.36,.13),vec2(-.13,.36));
     vec3 sum=vec3(0.);
-    for(int i=0;i<4;i++)sum+=sampleFrame(uv+pixel()*taps[i]);
-    fragColor=vec4(.25*sum,1.);
+    for(int i=0;i<4;i++)sum+=sampleFrame(uv+(uCamMode==1?.4:1.)*pixel()*taps[i]);
+    // Roll off highlights after resolving all four taps. Leave
+    // midtones and shadows untouched and keep neutral output exact.
+    vec3 rgb=max(.25*sum,vec3(0.));
+    vec3 high=max(rgb-.72,vec3(0.));
+    rgb=min(rgb,vec3(.72))+.27*(1.-exp(-high/.27));
+    if(uLightMode==1)rgb=vec3(dot(rgb,vec3(.2126,.7152,.0722)));
+    fragColor=vec4(rgb,1.);
 }

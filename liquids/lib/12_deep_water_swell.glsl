@@ -4,9 +4,21 @@
 // Long-period open-ocean swell passing a small moored spar buoy.
 // uResolution: framebuffer dimensions in pixels. Optional uTime: seconds (default 0).
 precision highp float;
+precision highp int;
 uniform vec2 uResolution;
 uniform float uTime;
+uniform int uLoop; // 0 continuous time, 1 three-second gallery loop
+uniform int uLightMode; // 0 studio, 1 neutral, 2 grazing, 3 backlit
+uniform int uCamMode;   // 1 macro
 out vec4 fragColor;
+
+vec4 resolveLight(vec3 rgb) {
+    // Smooth shoulder for the brightest reflections, linear below .74.
+    vec3 high = max(rgb - .74, vec3(0));
+    rgb = min(rgb, vec3(.74)) + .25 * (1.0 - exp(-high / .25));
+    if (uLightMode == 1) rgb = vec3(dot(rgb, vec3(.2126,.7152,.0722)));
+    return vec4(rgb, 1);
+}
 const float PI=3.14159265;
 vec2 frame() {
     return (2.*gl_FragCoord.xy-uResolution)/min(uResolution.x,uResolution.y);
@@ -29,7 +41,7 @@ float terrain(vec2 p) {
            .06*noise2(m*m*m*p-8.3);
 }
 
-const vec3 sun=vec3(-.446,.225,.866);
+vec3 sun;
 float elevation(vec2 p,float t) {
     float a=.72*p.y+.28*p.x-.91*t+.32*sin(.19*p.y-.23*p.x);
     float b=.46*p.y-.34*p.x-.72*t;
@@ -49,6 +61,9 @@ float smallWaves(vec2 p,float t) {
 vec3 sky(vec3 d,float t) {
     float up=max(d.y,0.);
     vec3 air=mix(vec3(.81,.83,.79),vec3(.31,.51,.67),smoothstep(0.,.68,up));
+    float solar=length(d-sun);
+    // Below the horizon the cloud mask is exactly zero.
+    if(up<=.005)return air+vec3(.39,.27,.13)*exp(-4.6*solar);
     vec2 cloud=d.xz/max(.073,up+.068);
     float deck=terrain(cloud*vec2(.59,1.6)+vec2(.016*t,4.));
     float feather=terrain(cloud*vec2(1.9,3.1)-3.);
@@ -56,7 +71,6 @@ vec3 sky(vec3 d,float t) {
     float sunlight=pow(max(0.,dot(d,sun)),12.);
     vec3 cloudColor=mix(vec3(.62,.68,.69),vec3(.96,.91,.76),.36+.57*sunlight);
     air=mix(air,cloudColor,.84*cover);
-    float solar=length(d-sun);
     return air+vec3(.39,.27,.13)*exp(-4.6*solar)+
            vec3(.91,.80,.54)*(1.-smoothstep(.016,.024,solar))*(1.-.74*cover);
 }
@@ -71,18 +85,28 @@ vec3 shadeBuoy(vec3 pos,vec3 center,vec3 size,vec3 paint) {
            vec3(.88,.83,.70)*.15*pow(max(n.z*-.8+n.y*.25,0.),15.);
 }
 void main() {
-    float t=uTime+7.38; vec2 uv=frame();
+    sun=uLightMode==2?normalize(vec3(.86,.10,.46)):
+        uLightMode==3?normalize(vec3(.11,.14,1.)):vec3(-.446,.225,.866);
+    // The optional loop retraces the swell smoothly. The default keeps
+    // the original mooring and long-period, freely propagating waves.
+    float t=uTime+7.38;
+    if(uLoop==1)t=8.58+.65*sin(2.*PI*(fract(uTime/3.)-.4));
+    vec2 uv=frame();
+    if(uCamMode==1)uv=.4*uv+vec2(-.32,.12);
     vec3 ro=vec3(0.,1.71+.075*sin(.7*t),-1.3);
     vec3 rd=normalize(vec3(uv.x,uv.y-.31,1.78));
     float dist=.05,prev=0.; bool hit=false;
-    for(int i=0;i<145;i++) {
+    // Maximum elevation is 1.01*(.58+.091)+.24+.11+.047 < 1.08.
+    // The eye starts above it, so upward rays cannot hit the water.
+    float denom=max(.09,.68*length(rd.xz)-rd.y);
+    if(rd.y<0.)for(int i=0;i<145;i++) {
         vec3 q=ro+rd*dist;
         float gap=q.y-elevation(q.xz,t);
         if(gap<.002) {hit=true;break;}
-        if(dist>115. || (q.y>1.13 && rd.y>=0.)) break;
-        prev=dist; dist+=max(.008,gap/max(.09,.68*length(rd.xz)-rd.y));
+        if(dist>115.) break;
+        prev=dist; dist+=max(.008,gap/denom);
     }
-    vec3 air=sky(rd,t),col=air;
+    vec3 col;
     if(hit) {
         for(int j=0;j<6;j++) {
             float m=.5*(prev+dist);vec3 q=ro+m*rd;
@@ -103,8 +127,11 @@ void main() {
         vec3 body=mix(vec3(.027,.124,.17),vec3(.066,.30,.32),crest);
         col=mix(body,sky(normalize(vec3(ref.x,abs(ref.y),ref.z)),t),fres);
         col+=vec3(1.,.87,.60)*pow(max(dot(ref,sun),0.),180.)*exp(-.035*dist);
-        col=mix(col,air,.75*smoothstep(32.,108.,dist));
-    } else dist=200.;
+        if(dist>32.)col=mix(col,sky(rd,t),.75*smoothstep(32.,108.,dist));
+    } else {
+        dist=200.;
+        col=sky(rd,t);
+    }
     vec2 mooring=vec2(-2.33+.16*cos(.9*t),10.95+.18*sin(.8*t));
     float heave=elevation(mooring,t);
     vec3 center=vec3(mooring.x,heave+.025,mooring.y);
@@ -132,5 +159,5 @@ void main() {
         vec3 paint=pos.y>lantern.y+.034?vec3(.41,.15,.066):vec3(.85,.72,.42);
         col=shadeBuoy(pos,lantern,capSize,paint);
     }
-    fragColor=vec4(col,1.);
+    fragColor=resolveLight(col);
 }

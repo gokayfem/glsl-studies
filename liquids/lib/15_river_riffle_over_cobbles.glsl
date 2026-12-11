@@ -4,9 +4,21 @@
 // Shallow riffle across a mixed gravel bar with three water-breaking cobbles.
 // uResolution is the viewport size in pixels. Optional uTime is elapsed seconds (default 0).
 precision highp float;
+precision highp int;
 uniform vec2 uResolution;
 uniform float uTime;
+uniform int uLoop; // 0 continuous time, 1 three-second gallery loop
+uniform int uLightMode; // 0 studio, 1 neutral, 2 grazing, 3 backlit
+uniform int uCamMode;   // 1 macro
 out vec4 fragColor;
+
+vec4 resolveLight(vec3 rgb) {
+    // Smooth shoulder for the brightest reflections, linear below .74.
+    vec3 high = max(rgb - .74, vec3(0));
+    rgb = min(rgb, vec3(.74)) + .25 * (1.0 - exp(-high / .25));
+    if (uLightMode == 1) rgb = vec3(dot(rgb, vec3(.2126,.7152,.0722)));
+    return vec4(rgb, 1);
+}
 
 float hash(vec2 p) {
     vec3 q = fract(p.xyx * vec3(.1031,.11369,.13787));
@@ -38,7 +50,9 @@ mat2 rotate2(float a) {
     return mat2(cos(a),sin(a),-sin(a),cos(a));
 }
 
-const vec3 sun = vec3(-.53,.42,.737);
+vec3 sun;
+vec2 flowPhase;
+float wakePhase;
 struct Hit { float t; vec3 n; vec3 local; float seed; };
 void stone(inout Hit hit,vec3 ro,vec3 rd,vec3 center,vec3 axes,float spin,float seed) {
     mat2 turn = rotate2(spin);
@@ -78,21 +92,33 @@ vec3 mineral(Hit h) {
     return c*(.53+.61*max(dot(sun,h.n),0.0));
 }
 float waveHeight(vec2 p) {
-    float flow = p.y+uTime*.55;
-    float h = .008*sin(flow*19.0+3.2*noise2(p*vec2(3,2)))
-              +.0045*sin(flow*32.0+p.x*10.0+1.3*sin(7.0*p.x));
+    vec2 flow = p.y+flowPhase;
+    float h = .008*sin(flow.x*19.0+3.2*noise2(p*vec2(3,2)))
+              +.0045*sin(flow.y*32.0+p.x*10.0+1.3*sin(7.0*p.x));
     for(int i=0;i<3;i++) {
         vec2 d = p-hero(i).xy;
         float flank = sqrt(d.x*d.x+.008);
         float bow = d.y+.66*flank-.24;
         h += .029*exp(-sq(bow/.095)-sq(flank/.46));
         float wake = .5*flank+d.y;
-        h += .014*sin(43.0*wake+.6*sin(2.1*uTime))*exp(-sq(wake/.38)-sq(flank/.49));
+        h += .014*sin(43.0*wake+wakePhase)*exp(-sq(wake/.38)-sq(flank/.49));
     }
     return h;
 }
 void main() {
+    sun = uLightMode==2 ? normalize(vec3(-.83,.49,.18)) :
+          uLightMode==3 ? normalize(vec3(.22,.78,.61)) : vec3(-.53,.42,.737);
+    flowPhase=vec2(uTime*.55);
+    wakePhase=.6*sin(2.1*uTime);
+    if(uLoop==1) {
+        // Five and eight travelling crests in three seconds. Keep the
+        // reference phase at 1.2 seconds and the original downstream flow.
+        float phase=6.28318530718*(fract(uTime/3.)-.4);
+        flowPhase=vec2(.66)+phase*vec2(5./19.,8./32.);
+        wakePhase=.6*sin(phase+2.52);
+    }
     vec2 uv = sceneCoord();
+    if(uCamMode==1)uv=.40*uv+vec2(-.35,.09);
     vec3 ro = vec3(0,-1.46,1.67);
     vec3 rd = normalize(vec3(.66*uv.x,.90+.59*uv.y,-1.0+.24*uv.y));
     vec3 surface = ro-rd*ro.z/rd.z;
@@ -104,8 +130,11 @@ void main() {
     vec3 bend = refract(rd,n,1.0/1.333);
     vec2 floorPoint = p-bend.xy*(.34+surface.z)/bend.z;
     Hit h = Hit(10.0,vec3(0,0,1),vec3(0),.5);
+    outcrops(h,surface,bend);
     for(int level=0;level<2;level++) {
         float size = level==0 ? .34 : .111;
+        // No stone top in this or any finer layer can reach the hit.
+        if(surface.z+bend.z*h.t > -.335+.56*size) break;
         for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++) {
             vec2 id = floor(floorPoint/size)+vec2(i,j);
             float s = hash(id+4.7);
@@ -114,14 +143,13 @@ void main() {
             stone(h,surface,bend,vec3(c,-.36+.025*s),axis,6.28*s,s);
         }
     }
-    outcrops(h,surface,bend);
     vec3 gravel = h.t<9.0 ? mineral(h) : vec3(.18,.17,.12)*(.55+fbm(floorPoint*94.0));
     float focus = sin(19.0*p.y+22.0*n.y+5.0*p.x);
     gravel *= .93+.15*exp(-sq(focus/.2));
     vec3 reflection = reflect(rd,n);
     float bank = smoothstep(.25,.64,fbm(reflection.xy*5.0)+.56*reflection.z-.23);
     vec3 sky = mix(vec3(.11,.21,.17),vec3(.75,.85,.91),bank);
-    float fresnel = .036+.96*pow(1.0-max(0.0,dot(-rd,n)),4.2);
+    float fresnel = .036+.96*pow(1.0-clamp(dot(-rd,n),0.,1.),4.2);
     // Shorter paths near the exposed stones retain the warm mineral color.
     vec3 transmission = exp(-min(h.t,.8)*vec3(.52,.21,.14));
     vec3 submerged = mix(vec3(.12,.24,.23),gravel,transmission);
@@ -138,5 +166,5 @@ void main() {
         rock += .29*pow(max(dot(reflect(rd,air.n),sun),0.0),39.0);
         water = mix(water,rock,smoothstep(-.008,.003,z));
     }
-    fragColor = vec4(water,1);
+    fragColor = resolveLight(water);
 }
