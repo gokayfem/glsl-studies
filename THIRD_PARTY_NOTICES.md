@@ -2,8 +2,6 @@
 
 These notices cover the identified shader helpers. Other sources and methods are listed in [credit.md](credit.md).
 
-The [Realism variants and hosts](credit.md#realism-rendering) reuse helpers covered by these notices. Hoskins's hash family occurs in `surface.glsl` and all three variants. The gear and leaf use Narkowicz's filmic curve. Assembled fragments retain the notices applicable to their underlying studies. The papers linked from the [rendering guide](common/realism/README.md) are methodological references.
-
 ## David Hoskins — Hash without Sine
 
 Variants of this hash appear in the sculpt and material common layers, the fur, fibre, leaf and terrain studies identified in the per-file credits, and the following study-union shaders. These are mechanical 11, construction 01–09, textiles 05–14, wear 10–16, liquids 01–15, ice 01–11, plants 01–16 and animal 01–02, plus 136 standalone studies across the expansion collections (`deformation` 04–10, `skin`, `ceramics`, `food`, `granular`, `thermal`, `metals`, `foams`, `electronics`, `fungi_marine`, `urban`, `vfx_palette`, `vfx_stylized`, `vfx_realistic`, and `vfx_animated`) and [`volumes/lib/41_sparse_fog_sun_shaft.glsl`](credit.md#shader-volumes-lib-41-sparse-fog-sun-shaft). The [per-file credits](credit.md) identify each use. [Original shader](https://www.shadertoy.com/view/4djSRW) · [Published copy with notice](https://github.com/dartmouth-vcl/sparse-conv-gpis-shadertoy/blob/master/hash.glsl)
