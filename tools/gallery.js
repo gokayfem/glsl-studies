@@ -53,6 +53,75 @@ filter();
 
 const version = byId("version");
 let renderer, item, values, request, previous, sourceURL, fence;
+const compare = byId("compare"), comparison = byId("comparison"), wipe = byId("wipe");
+let reference, referenceItem;
+
+wipe.oninput = () => {
+  const percent = Number(wipe.value);
+  comparison.style.setProperty("--split", percent + "%");
+  byId("leftName").hidden = percent < (item.kind === "Module" ? 40 : 24);
+  byId("rightName").hidden = percent > 76;
+  byId("divider").hidden = percent === 0 || percent === 100;
+};
+
+function stopComparing() {
+  comparison.hidden = true;
+  compare.setAttribute("aria-pressed", "false");
+  byId("reference").replaceChildren();
+}
+
+function drawOriginal(width) {
+  if (item.kind === "Module") return;
+  reference.draw(width, width * .75, values);
+  // Align a generated macro crop with the same region of the original.
+  const crop = values.uCamMode === 1 && !reference.uniforms.has("uCamMode");
+  reference.gl.canvas.style.transform = crop ? "scale(2.5)" : "";
+}
+
+compare.onclick = () => {
+  if (!comparison.hidden) return stopComparing();
+  try {
+    if (request != null) {
+      pause();
+      draw();
+    }
+    const illustration = item.kind === "Module";
+    let original;
+    if (illustration) {
+      original = new Image();
+      original.alt = item.title + " · saved illustration";
+      original.src = item.preview;
+    } else {
+      if (!reference || reference.gl.isContextLost()) {
+        original = document.createElement("canvas");
+        reference = new StudyRenderer(original);
+        referenceItem = null;
+        original.onwebglcontextlost = () => {
+          stopComparing();
+          reference = null;
+          statusLine.textContent = "Comparison interrupted. Retry at a smaller resolution.";
+        };
+      }
+      if (item !== referenceItem) {
+        reference.load(item.source);
+        referenceItem = item;
+      }
+      drawOriginal(canvas.width);
+      original = reference.gl.canvas;
+    }
+    byId("reference").replaceChildren(original);
+    byId("leftName").textContent = illustration ? "Saved illustration" : "Original";
+    wipe.value = 50;
+    wipe.oninput();
+    comparison.hidden = false;
+    compare.setAttribute("aria-pressed", "true");
+    wipe.focus({preventScroll:true});
+  } catch (error) {
+    stopComparing();
+    statusLine.textContent = "Comparison unavailable. " + error.message;
+  }
+};
+
 function pause() {
   cancelAnimationFrame(request);
   if (fence && renderer) renderer.gl.deleteSync(fence);
@@ -75,7 +144,9 @@ function openStudy(key) {
 
 function setVersion() {
   pause();
+  stopComparing();
   const detailed = version.value === "realism";
+  compare.hidden = !detailed;
   const key = item.path.split("/")[0] + "-" + item.path.split("/").pop().slice(0, 2);
   still.src = detailed && item.hero ? item.hero : item.preview;
   still.alt = item.title;
@@ -104,6 +175,7 @@ version.onchange = () => {
 };
 byId("close").onclick = () => dialog.close();
 dialog.onclose = () => {
+  stopComparing();
   pause();
   URL.revokeObjectURL(sourceURL);
 };
@@ -171,6 +243,7 @@ function draw() {
   // count stays locked for inspection and frame capture.
   const interactive = request != null && values.uPixelSamples === 0;
   renderer.draw(w, w * .75, interactive ? {...values, uPixelSamples:1} : values);
+  if (!comparison.hidden) drawOriginal(w);
   statusLine.textContent = "WebGL2 · " + w + " × " + w * .75 +
     (play.hidden ? "" : " · " + values.uTime.toFixed(2) + " s") +
     (item.receiver ? (renderer.receiver ? " · Caustics" : " · Camera only") : "");
@@ -179,6 +252,7 @@ function draw() {
 run.onclick = () => {
   pause();
   if (!canvas.hidden) {
+    stopComparing();
     canvas.hidden = true;
     still.hidden = false;
     byId("controls").hidden = true;
@@ -241,6 +315,7 @@ byId("save").onclick = () => {
 canvas.onwebglcontextlost = event => {
   event.preventDefault();
   pause();
+  stopComparing();
   renderer = undefined;
   still.hidden = false;
   byId("controls").hidden = canvas.hidden = true;

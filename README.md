@@ -53,7 +53,7 @@ Open the generated `gallery.html` in a WebGL2 browser. Search by name or ID, suc
 
 ## Realism
 
-**Render live** opens the Realism version of any of the 547 studies. Change **Rendering** to **Original** to compare the same scene and controls. The three studies below have dedicated shaders and new saved previews. Other cards show the original preview until you render.
+**Render live** opens the Realism version of any of the 547 studies. Choose **Compare** and drag the divider over the image to inspect the original and the new render. Change **Rendering** to **Original** to work with the original alone. The three studies below have dedicated shaders and new saved previews. Other cards show the original preview until you render.
 
 | Involute gears · mechanical/02 | Ginkgo · leaves/01 | Strawberry · plants/15 |
 | --- | --- | --- |
