@@ -1,5 +1,7 @@
 # GLSL Studies
 
+[Run GLSL studies in your browser](https://gokayfem.github.io/glsl-studies/) · [Try Volumetric Clouds](https://gokayfem.github.io/shader-skills/volumetric-clouds.html)
+
 653 procedural graphics studies in 44 collections and [347 Shader Skills showcases](#shader-skills-showcases) make **1,000 animated studies** for GLSL ES 3.00 and WebGL2. Click a preview to open the shader. The original collections also offer [640 × 480 playback](#full-size-galleries).
 
 [Full-size galleries](#full-size-galleries) · [Offline gallery](#offline-gallery) · [Running a study](#running-a-study) · [Validation](#validation) · [Credits](credit.md) · [MIT license](LICENSE)
