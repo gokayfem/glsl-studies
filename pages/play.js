@@ -69,3 +69,8 @@ if(run)run.onclick=async()=>{
  }catch(error){bar.replaceChildren();el('message').textContent=error.message+' Try the recorded preview.'}
  finally{run.disabled=false}
 }
+
+if(run){
+ run.disabled=false
+ if(new URL(location.href).searchParams.has('resolution'))run.textContent='Run shared settings'
+}
