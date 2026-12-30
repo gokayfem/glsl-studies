@@ -1699,3 +1699,25 @@ Run `python3 tools/studies.py check` with `glslangValidator` on your path. It ch
 ## Adding a study
 
 Keep IDs stable. Add the numbered source and a matching 1200 × 900 JPEG under `previews/<collection>/`. For a modular study, include the standalone version in `animated/`. Publish matching three-second WebP loops at 288 × 216 for this README and 640 × 480 for the collection gallery. Link each preview to the source, and update the counts and [credits](credit.md). Run the checks before publishing.
+
+## Citation
+
+If you use this repository in your work, please cite it using the BibTeX below or the [citation metadata](CITATION.cff). Please also cite any third-party work you use.
+
+Repository maintained by [Gökay Aydoğan](https://www.researchgate.net/profile/Goekay-Aydogan-2) at [fal.ai](https://fal.ai) ([ORCID](https://orcid.org/0000-0002-2343-9433) · [gokay@fal.ai](mailto:gokay@fal.ai)).
+
+<details>
+<summary>📚 <i>BibTeX</i></summary>
+
+```bibtex
+@misc{aydogan2026glslstudies,
+  author       = {Gökay Aydoğan},
+  title        = {{GLSL Studies}},
+  year         = {2026},
+  howpublished = {\url{https://github.com/gokayfem/glsl-studies}},
+  note         = {GitHub repository, fal.ai},
+  url          = {https://github.com/gokayfem/glsl-studies}
+}
+```
+
+</details>
