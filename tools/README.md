@@ -46,3 +46,20 @@ Baseline [1191447](https://github.com/gokayfem/glsl-studies/commit/119144724910b
 | optics/04 | 1.60 | 1.40 | 80 | Shade only the visible worktop, mirror or shell. |
 
 These numbers include the revised shading and framing. The changes preserve the sample budgets but intentionally change the images, including the highlight response. Recheck on the target GPU before choosing an interactive resolution.
+
+## Render a study without a browser
+
+[desktop.py](desktop.py) draws a standalone numbered study with ModernGL and writes a stream of RGB PPM images. It reports the OpenGL renderer on stderr. Install ModernGL in a virtual environment and run these commands from the repository root.
+
+```sh
+python -m pip install 'moderngl>=5.10,<6'
+python tools/desktop.py electronics/lib/01_rgb_oled_pentile_subpixel_matrix.glsl --time 1.2 > oled.ppm
+python tools/desktop.py astronomy/lib/10_two_galaxies_passing.glsl --size 1200 900 --fps 24 --frames 72 | \
+  ffmpeg -f image2pipe -framerate 24 -vcodec ppm -i - -c:v libx264 -pix_fmt yuv420p galaxies.mp4
+```
+
+Match the input frame rate in FFmpeg to `--fps`. Use `--camera 1` for a close-up and `--light 1`, `2` or `3` for neutral, grazing or backlit illumination. Use `--open 1` where the study supports it. For a study with shared dependencies, export a complete fragment with `tools/studies.py source` first.
+
+On headless Linux, install Mesa with EGL and set `GL_BACKEND=egl LIBGL_ALWAYS_SOFTWARE=1` before the Python command. This host changes the version and precision declarations in memory for desktop GLSL 330. It requires a compatible single-pass fragment and supplies only the standard study controls. Other uniforms default to zero. External channels, multipass showcases and ES-only syntax can require a different host. WebGL2 remains the reference for the catalog checks.
+
+Suggested by [Bkitay while rendering a camera display](https://github.com/gokayfem/imprint-panels/issues/1).

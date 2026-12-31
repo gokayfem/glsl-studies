@@ -25,7 +25,7 @@ jobs:
           test -s "$sources"
           apt_opts=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
           sudo apt-get "${apt_opts[@]}" update
-          sudo apt-get "${apt_opts[@]}" install -y glslang-tools libgl1-mesa-dri xvfb xauth
+          sudo apt-get "${apt_opts[@]}" install -y glslang-tools libegl1 libegl-mesa0 libgl1-mesa-dri xvfb xauth
           python -m pip install playwright==1.55.0
           python -m playwright install chromium
       - name: Build the offline catalog
@@ -38,3 +38,13 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
           STUDIES_MESA: '1'
         run: xvfb-run -a python tools/studies.py check --webgl
+      - name: Check the desktop host on Mesa
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GL_BACKEND: egl
+        run: |
+          python -m pip install 'moderngl>=5.10,<6'
+          for study in electronics/lib/01_*.glsl astronomy/lib/10_*.glsl; do
+            python tools/desktop.py "$study" --size 128 96 > frame.ppm
+            python -c "h, rgb = open('frame.ppm','rb').read().split(b'255\n',1); assert h == b'P6\n128 96\n' and len(rgb) == 128*96*3 and max(rgb) > min(rgb)"
+          done
